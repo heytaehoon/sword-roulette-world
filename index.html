@@ -5370,19 +5370,34 @@ const MOBS = [
   /*8*/{n:'미궁의 주인',   m:'dragon', hp:90000, r:4.6, sp:3.4, dmg:100, gold:5000, xp:8000, c:'#7a4cff', boss:1, fly:1},
   /*9*/{n:'수비 탑',       m:'tower',  hp:1800,  r:1.9, sp:0,   dmg:0,   gold:150,  xp:180,  c:'#8a7f9a', st:1},
   /*10*/{n:'성의 수정',    m:'crystal',hp:9000,  r:2.6, sp:0,   dmg:0,   gold:1500, xp:1500, c:'#7ef9ff', st:1, core:1},
+  /*11*/{n:'서리 늑대',    m:'wolf',   hp:3000,  r:1.2, sp:6.5, dmg:90,  gold:80,   xp:260,  c:'#9fd8ff', w:1},
+  /*12*/{n:'얼음 망령',    m:'ghost',  hp:2400,  r:1.0, sp:5,   dmg:85,  gold:70,   xp:230,  c:'#bff3ff', fly:1, w:1},
+  /*13*/{n:'서리 거미 왕', m:'spider', hp:220000,r:4.6, sp:3,   dmg:160, gold:12000,xp:20000,c:'#7ab8e8', boss:1, w:1},
+  /*14*/{n:'불꽃 골렘',    m:'golem',  hp:6500,  r:1.5, sp:2.8, dmg:140, gold:150,  xp:500,  c:'#c8401a', w:1},
+  /*15*/{n:'화염 박쥐',    m:'bat',    hp:4200,  r:1.0, sp:6,   dmg:120, gold:120,  xp:420,  c:'#ff7a2a', fly:1, w:1},
+  /*16*/{n:'용암 대장',    m:'golem',  hp:500000,r:5.0, sp:3,   dmg:240, gold:30000,xp:50000,c:'#ff4a1a', boss:1, w:1},
+  /*17*/{n:'천공 기사',    m:'golem',  hp:15000, r:1.5, sp:3.2, dmg:220, gold:320,  xp:1100, c:'#e8d8ff', w:1},
+  /*18*/{n:'별빛 정령',    m:'ghost',  hp:11000, r:1.1, sp:5.5, dmg:200, gold:280,  xp:950,  c:'#ffe98a', fly:1, w:1},
+  /*19*/{n:'천공룡',       m:'dragon', hp:1400000,r:5.4,sp:3.6, dmg:380, gold:90000,xp:150000,c:'#ffd23f', boss:1, fly:1, w:1},
 ];
 const WORLDS = [
   {n:'어두운 숲', lv:1,  mobs:[0,1], boss:2, ground:'#1d3024', ground2:'#24392b', sky:'#0b1222', fog:'#121c30', fogN:28, fogF:95,  deco:'darkforest', hemi:'#9fb4ff', hemiG:'#0d140c', hi:0.7, si:0.35, wall:'#132018'},
   {n:'등불 거리', lv:8,  mobs:[3,4], boss:5, ground:'#3a3236', ground2:'#463c41', sky:'#1a0f26', fog:'#2a1832', fogN:35, fogF:110, deco:'town',       hemi:'#ffc39a', hemiG:'#201018', hi:0.75, si:0.4, wall:'#2a1a1a'},
   {n:'미궁 성',   lv:16, mobs:[6,7], boss:8, ground:'#5a3e28', ground2:'#4c3421', sky:'#100818', fog:'#1c0f2c', fogN:30, fogF:100, deco:'castle',     hemi:'#d8b8ff', hemiG:'#1a0c10', hi:0.7, si:0.35, wall:'#2a1810'},
   {n:'성채 공략', lv:1, siege:1, mobs:[0,1], boss:10, ground:'#34402a', ground2:'#3e4a30', sky:'#16203a', fog:'#1e2a44', fogN:45, fogF:130, deco:'siege', hemi:'#c8d8ff', hemiG:'#141810', hi:0.8, si:0.5, wall:'#3a3a44'},
+  {n:'얼음 동굴', lv:25, mobs:[11,12], boss:13, ground:'#3a4c60', ground2:'#4a6078', sky:'#0a1628', fog:'#1a2c48', fogN:28, fogF:95, deco:'darkforest', hemi:'#bfe4ff', hemiG:'#10202c', hi:0.85, si:0.45, wall:'#2a3c50', leaves:['#cfe8ff','#a8d4f0','#e8f6ff','#8fc0e0'], trunk:'#5a6a7a', spark:'#bff3ff'},
+  {n:'불꽃 거리', lv:35, mobs:[14,15], boss:16, ground:'#3a2420', ground2:'#4a2a22', sky:'#2a0a08', fog:'#3a120c', fogN:30, fogF:100, deco:'town', hemi:'#ffb08a', hemiG:'#2a0a04', hi:0.8, si:0.45, wall:'#3a1a12', roof:'#2a2a2a'},
+  {n:'천공 미궁', lv:50, mobs:[17,18], boss:19, ground:'#3a3060', ground2:'#4a3c78', sky:'#120a30', fog:'#24185a', fogN:30, fogF:110, deco:'castle', hemi:'#ffe8b0', hemiG:'#1a1040', hi:0.85, si:0.45, wall:'#2a2050', door:'#ffe9a8'},
 ];
 const HALF = 58;            // world half size
-const SIEGE_TOWERS = [[-16,4],[16,4],[-10,-22],[10,-22]], SIEGE_CORE = [0,-41], SIEGE_REBUILD = 12;
-const SIEGE_MOBS = [[0,1],[3,4],[6,7]];
+const SIEGE_TOWERS = [[-16,4],[16,4],[-10,-22],[10,-22],[-26,-6],[26,-6],[-5,14],[5,14]], SIEGE_CORE = [0,-41], SIEGE_REBUILD = 12;
+const siegeStage = () => Math.max(1, G.sg|0);
+const siegeTowerCount = sg => Math.min(SIEGE_TOWERS.length, 4 + Math.floor((sg-1)/2)*2);   // stage 1-2: 4 towers, 3-4: 6, 5+: 8
+const stageMult = () => 1 + 0.3*(siegeStage()-1);
+const SIEGE_MOBS = [[0,1],[3,4],[6,7],[11,12],[14,15],[17,18]];
 const isSiege = () => !!(WORLDS[G.world] && WORLDS[G.world].siege);
-const siegeTier = l => l < 8 ? 0 : l < 16 ? 1 : 2;
-const siegeArmor = () => 1 + (save.lvl-1)*0.18;   // structures shrug off more damage from stronger heroes, so the siege stays a fight
+const siegeTier = l => l < 8 ? 0 : l < 16 ? 1 : l < 25 ? 2 : l < 35 ? 3 : l < 50 ? 4 : 5;
+const siegeArmor = () => (1 + (save.lvl-1)*0.18) * stageMult();   // structures shrug off more damage from stronger heroes, so the siege stays a fight
 const SPAWN_EVERY = 3;      // seconds per mob respawn
 const BOSS_RESPAWN = 30;    // seconds
 
@@ -5454,12 +5469,30 @@ let audioCtx = null;
 
 /* ================= SOUND: generated music + effects ================= */
 const SND = {ctx:null, master:null, music:null, sfx:null, delay:null, noise:null, next:0, step:0, world:-1, timer:null, lastHit:0, lastHurt:0};
-const SONGS = [
-  {root:220.0, scale:[0,2,3,7,8],  bpm:84,  wave:'triangle', pad:110, drum:[1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0], seed:11},
-  {root:293.7, scale:[0,2,3,7,9],  bpm:104, wave:'sawtooth', pad:146.8, drum:[1,0,0,1, 0,0,1,0, 1,0,1,0, 0,0,1,0], seed:23},
-  {root:164.8, scale:[0,1,5,7,8],  bpm:92,  wave:'triangle', pad:82.4, drum:[1,0,0,0, 1,0,0,0, 1,0,0,1, 1,0,1,0], seed:37},
-  {root:196.0, scale:[0,2,3,5,7],  bpm:112, wave:'sawtooth', pad:98, drum:[1,0,1,0, 0,0,1,0, 1,0,1,0, 0,1,1,0], seed:51},
-];
+/* Original themes, arranged in a 16-bit "orchestra" style: strings, harp, flute/brass lead, timpani. */
+const SONG_DATA = [{"name": "forest", "bpm": 92, "style": "pastoral", "ch": "Am|F|C|G|Am|F|Dm E|Am|F|G|Em|Am|Dm|G|C E|E", "mel": "E5:4 A5:4 B5:2 C6:2 B5:4|A5:6 F5:2 C5:8|E5:4 G5:4 C6:4 B5:2 A5:2|G5:8 D5:4 -:4|E5:4 A5:4 B5:2 C6:2 E6:4|D6:4 C6:4 A5:8|F5:4 A5:4 G#5:4 B5:4|A5:12 -:4|C6:6 A5:2 F5:8|D6:6 B5:2 G5:8|E6:4 D6:2 C6:2 B5:4 G5:4|A5:12 E5:4|F5:4 A5:4 D6:4 C6:4|B5:4 G5:4 D6:8|C6:4 B5:4 A5:4 G#5:4|B5:8 E5:8"}, {"name": "town", "bpm": 116, "style": "dance", "ch": "Dm|C|Bb|C|Dm|C|Bb A|Dm|F|C|Gm|Dm|Bb|F|Gm A|A", "mel": "D5:2 F5:2 A5:4 G5:2 F5:2 E5:2 F5:2|G5:4 E5:4 C5:8|D5:2 F5:2 Bb5:4 A5:2 G5:2 F5:2 G5:2|A5:8 -:4 E5:4|D5:2 F5:2 A5:4 C6:2 A5:2 G5:2 A5:2|G5:4 E5:4 C6:4 E5:4|F5:4 D5:4 C#5:4 E5:4|D5:12 -:4|A5:4 C6:4 F6:4 C6:4|E6:6 D6:2 C6:4 G5:4|Bb5:4 D6:4 G5:4 Bb5:4|A5:8 F5:4 D5:4|D6:4 Bb5:4 F5:4 D6:4|C6:6 A5:2 F5:8|G5:4 Bb5:4 A5:4 C#6:4|E6:8 A5:4 -:4"}, {"name": "castle", "bpm": 84, "style": "dark", "ch": "Em|C|Am|B|Em|C|F B|Em|Am|Em|C|B|Am|D|C B|B", "mel": "E5:8 G5:4 F#5:4|E5:4 C5:4 G5:8|A5:6 C6:2 B5:4 A5:4|B5:12 D#5:4|E5:4 B5:4 C6:4 B5:4|A5:4 G5:4 E5:8|F5:4 A5:4 D#5:4 F#5:4|E5:16|C6:8 B5:4 A5:4|B5:4 G5:4 E5:8|G5:4 C6:4 E6:4 D6:4|D#6:12 B5:4|E6:4 C6:4 A5:4 E5:4|F#5:4 A5:4 D6:8|E6:4 C6:4 D#6:4 B5:4|B5:16"}, {"name": "siege", "bpm": 120, "style": "march", "ch": "Gm|Eb|Bb|F|Gm|Eb|Cm D|Gm|Eb|F|Dm|Gm|Cm|F|Eb D|D", "mel": "G5:3 G5:1 D6:4 C6:3 Bb5:1 A5:4|G5:6 Bb5:2 Eb5:8|F5:3 F5:1 Bb5:4 D6:4 C6:2 Bb5:2|C6:12 -:4|G5:3 G5:1 D6:4 Eb6:3 D6:1 C6:4|Bb5:4 G5:4 Eb6:8|C6:4 Eb6:4 D6:4 F#5:4|G5:12 -:4|Bb5:6 G5:2 Eb5:4 G5:4|A5:6 F5:2 C6:8|D6:3 C6:1 Bb5:4 A5:4 F5:4|G5:4 Bb5:4 D6:8|Eb6:6 D6:2 C6:4 G5:4|A5:4 C6:4 F6:8|Eb6:4 D6:4 C6:4 A5:4|D6:12 -:4"}, {"name": "ice", "bpm": 76, "style": "crystal", "ch": "Bm|G|D|A|Bm|G|Em F#|Bm|G|A|F#m|Bm|Em|A|G F#|F#", "mel": "F#5:8 D5:4 B4:4|D5:4 G5:4 F#5:4 E5:4|F#5:8 A5:4 D6:4|C#6:12 -:4|B5:6 A5:2 F#5:8|G5:4 B5:4 D6:8|E6:4 D6:4 C#6:4 A#5:4|B5:16|D6:6 B5:2 G5:8|E6:6 C#6:2 A5:8|F#6:4 E6:4 C#6:4 A5:4|B5:12 F#5:4|G5:4 B5:4 E6:4 D6:4|C#6:4 A5:4 E5:8|D6:4 B5:4 C#6:4 A#5:4|F#5:16"}, {"name": "fire", "bpm": 132, "style": "drive", "ch": "Cm|Ab|Bb|Cm|Cm|Ab|Fm G|Cm|Ab|Bb|Gm|Cm|Fm|Bb|Ab G|G", "mel": "C5:2 C5:2 Eb5:2 G5:4 F5:2 Eb5:2 D5:2|Eb5:4 C5:4 Ab5:8|Bb5:2 Bb5:2 D6:2 F5:4 G5:2 Ab5:2 Bb5:2|G5:12 -:4|C6:2 C6:2 Bb5:2 G5:4 Eb5:2 F5:2 G5:2|Ab5:4 C6:4 Eb6:8|D6:4 C6:4 B5:4 D6:4|C6:12 -:4|Eb6:6 C6:2 Ab5:8|F6:6 D6:2 Bb5:8|G6:4 F6:2 Eb6:2 D6:4 Bb5:4|C6:12 G5:4|Ab5:4 C6:4 F6:4 Eb6:4|D6:4 Bb5:4 F5:8|Eb6:4 C6:4 B5:4 G5:4|G5:8 B5:4 D6:4"}, {"name": "sky", "bpm": 96, "style": "majestic", "ch": "Eb|Bb|Cm|Ab|Eb|Bb|Ab Bb|Eb|Ab|Bb|Gm|Cm|Fm|Bb|Ab Bb|Bb", "mel": "G5:4 Bb5:4 Eb6:6 D6:2|D6:4 C6:4 Bb5:8|C6:4 Eb6:4 G6:6 F6:2|Eb6:12 -:4|G5:4 Bb5:4 Eb6:4 F6:4|G6:6 F6:2 D6:8|C6:4 Eb6:4 D6:4 F6:4|Eb6:16|C6:6 Eb6:2 Ab6:8|F6:6 D6:2 Bb5:8|Bb5:4 D6:4 G6:6 F6:2|Eb6:4 C6:4 G5:8|Ab5:4 C6:4 F6:4 Eb6:4|D6:4 F6:4 Bb6:8|Ab6:4 G6:4 F6:4 D6:4|Bb5:16"}];
+const SONG_BOSS = {"name": "boss", "bpm": 150, "style": "boss", "ch": "Dm|Bb|C|A|Dm|Bb|Gm A|A", "mel": "D5:2 D5:2 F5:2 A5:2 D6:4 C6:2 A5:2|Bb5:4 F5:4 D6:8|C6:2 C6:2 E6:2 G6:4 F6:2 E6:2 C6:2|C#6:12 A5:4|D6:2 A5:2 F5:2 D5:2 F5:2 A5:2 D6:2 F6:2|E6:4 D6:4 Bb5:8|G5:4 Bb5:4 E6:4 G6:4|A6:8 E6:4 C#6:4"};
+const STY = {
+  pastoral:{lead:'flute',  lv:0.075, harp:2, harpVol:0.045, bass:[0,8],         ost:0, pad:0.024, dr:{T:'T...............'}},
+  dance:   {lead:'oboe',   lv:0.05,  harp:2, harpVol:0.04,  bass:[0,6,8,14],    ost:0, pad:0.018, dr:{K:'K.....K.K.......', S:'....S.......S...', H:'..H...H...H...H.'}},
+  dark:    {lead:'strings',lv:0.06,  harp:4, harpVol:0.035, bass:[0],           ost:0, pad:0.03,  dr:{T:'T...........t...'}, roll:1},
+  march:   {lead:'brass',  lv:0.06,  harp:0, harpVol:0,     bass:[0,4,8,12],    ost:2, pad:0.022, dr:{S:'S..sS.s.S..sS.ss', T:'T.......t.......'}},
+  crystal: {lead:'celesta',lv:0.08,  harp:2, harpVol:0.04,  bass:[0],           ost:0, pad:0.026, dr:{H:'........H.......'}},
+  drive:   {lead:'brass',  lv:0.055, harp:0, harpVol:0,     bass:[0,3,6,8,11,14], ost:2, pad:0.02, dr:{K:'K...K...K...K...', S:'....S.......S...', H:'H.H.H.H.H.H.H.H.'}},
+  majestic:{lead:'brass',  lv:0.06,  harp:2, harpVol:0.04,  bass:[0,8],         ost:0, pad:0.026, dr:{T:'T.......t.......'}, crash:1},
+  boss:    {lead:'brass',  lv:0.06,  harp:0, harpVol:0,     bass:[0,2,4,6,8,10,12,14], ost:2, pad:0.022, dr:{K:'K..K..K.K..K..K.', S:'....S.......S.ss', H:'HHHHHHHHHHHHHHHH', T:'T.....t.T.......'}, crash:1},
+};
+const NOTE_IX = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const midiF = m => 440 * Math.pow(2, (m - 69) / 12);
+function parseNote(s){ const m = /^([A-G])([#b]?)(\d)$/.exec(s); if (!m) return null; return NOTE_IX[m[1]] + (m[2]==='#'?1:m[2]==='b'?-1:0) + 12*(+m[3]+1); }
+function parseChord(s){ const m = /^([A-G])([#b]?)(m?)$/.exec(s); const r = NOTE_IX[m[1]] + (m[2]==='#'?1:m[2]==='b'?-1:0); return {r, q: m[3] ? [0,3,7] : [0,4,7]}; }
+function buildSong(d){
+  const bars = d.mel.split('|'), chords = d.ch.split('|'), mel = new Map(), ch = [];
+  bars.forEach((b, bi) => { let s = bi*16; b.trim().split(/\s+/).forEach(tok => { const [n, l] = tok.split(':'); const len = +l; if (n !== '-') mel.set(s, {m:parseNote(n), len}); s += len; }); });
+  chords.forEach((c, bi) => { const parts = c.trim().split(/\s+/); parts.forEach((p, k) => ch.push({at: bi*16 + k*(16/parts.length), len: 16/parts.length, c: parseChord(p)})); });
+  return {bpm:d.bpm, sty:STY[d.style], mel, ch, len: bars.length*16};
+}
+const SONGS = SONG_DATA.map(buildSong), BOSS_SONG = buildSong(SONG_BOSS);
 function sndInit(){
   try {
     if (!SND.ctx){
@@ -5471,6 +5504,9 @@ function sndInit(){
       SND.sfx = ctx.createGain(); SND.sfx.gain.value = 0.55; SND.sfx.connect(SND.master);
       const dl = ctx.createDelay(1); dl.delayTime.value = 0.32; const fb = ctx.createGain(); fb.gain.value = 0.32; const lp = ctx.createBiquadFilter(); lp.frequency.value = 2200;
       dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(SND.music); SND.delay = dl;
+      // hall reverb for the orchestra
+      const ir = ctx.createBuffer(2, ctx.sampleRate*2.4, ctx.sampleRate); for (let ch=0; ch<2; ch++){ const dd = ir.getChannelData(ch); for (let i=0;i<dd.length;i++) dd[i] = (Math.random()*2-1) * Math.pow(1 - i/dd.length, 3.2); }
+      const cv = ctx.createConvolver(); cv.buffer = ir; const vg = ctx.createGain(); vg.gain.value = 0.55; cv.connect(vg); vg.connect(SND.music); SND.verb = cv;
       const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1; SND.noise = b;
       SND.timer = setInterval(musicTick, 90);
     }
@@ -5493,27 +5529,68 @@ function noise(t, dur, vol, dest, f0, f1, type='bandpass'){
   s.buffer = SND.noise; s.loop = true; f.type = type; f.Q.value = 1.2; f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
   s.connect(f); f.connect(g); g.connect(dest); env(g, t, 0.004, vol, dur); s.start(t, Math.random()*0.5); s.stop(t + dur + 0.05);
 }
-function noteF(song, deg, oct=0){ const n = song.scale.length; const o = Math.floor(deg / n) + oct; const st = song.scale[((deg % n) + n) % n] + 12*o; return song.root * Math.pow(2, st/12); }
+function vsend(node, amt){ if (SND.verb){ const g = SND.ctx.createGain(); g.gain.value = amt; node.connect(g); g.connect(SND.verb); } }
+function voice(t, dur, vol, oscs, opt={}){
+  // oscs: [[type, freq, gainMul, detuneCents]]
+  const c = SND.ctx, g = c.createGain(), a = opt.a || 0.02, rel = opt.rel || 0.15;
+  let out = g;
+  if (opt.lp){ const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(opt.lp0 || opt.lp, t); if (opt.lp0) f.frequency.linearRampToValueAtTime(opt.lp, t + a*2); f.Q.value = 0.7; g.connect(f); out = f; }
+  g.gain.setValueAtTime(0.0001, t);
+  if (opt.pluck){ g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
+  else { g.gain.linearRampToValueAtTime(vol, t + a); g.gain.linearRampToValueAtTime(vol*0.72, t + Math.max(a+0.01, dur*0.85)); g.gain.linearRampToValueAtTime(0.0001, t + dur + rel); }
+  const end = t + dur + rel + 0.05;
+  let lfo = null;
+  if (opt.vib){ lfo = c.createOscillator(); lfo.frequency.value = 5.4; const lg = c.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(opt.vib, t + Math.min(0.35, dur*0.6)); lfo.connect(lg); lfo.start(t); lfo.stop(end); lfo._g = lg; }
+  oscs.forEach(([type, f, gm, det]) => {
+    const o = c.createOscillator(), og = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (det) o.detune.value = det; og.gain.value = gm;
+    if (lfo) lfo._g.connect(o.detune);
+    o.connect(og); og.connect(g); o.start(t); o.stop(end);
+  });
+  out.connect(SND.music); if (opt.verb) vsend(out, opt.verb); if (opt.echo && SND.delay) out.connect(SND.delay);
+}
+function leadNote(kind, m, t, dur, vol){
+  const f = midiF(m);
+  if (kind === 'flute')   return voice(t, dur, vol, [['triangle', f, 1], ['sine', f*2, 0.18]], {a:0.05, rel:0.18, vib:9, lp:3200, verb:0.5, echo:true});
+  if (kind === 'oboe')    return voice(t, dur, vol, [['square', f, 0.7], ['triangle', f, 0.6]], {a:0.03, rel:0.1, vib:8, lp:1700, verb:0.4});
+  if (kind === 'strings') return voice(t, dur, vol, [['sawtooth', f, 0.6, -6], ['sawtooth', f, 0.6, 7], ['triangle', f/2, 0.4]], {a:0.14, rel:0.3, vib:7, lp:1600, verb:0.7});
+  if (kind === 'brass')   return voice(t, dur, vol, [['sawtooth', f, 0.6, -5], ['sawtooth', f, 0.6, 5]], {a:0.05, rel:0.14, vib:6, lp:2600, lp0:500, verb:0.45});
+  if (kind === 'celesta'){ voice(t, Math.max(0.9, dur), vol, [['sine', f, 1], ['sine', f*4, 0.22], ['triangle', f*2, 0.15]], {pluck:1, verb:0.8, echo:true}); return; }
+}
+function drumHit(ch, t, song){
+  if (ch === 'K'){ tone(130, t, 0.22, 'sine', 0.38, SND.music, {slide:45}); return; }
+  if (ch === 'S' || ch === 's'){ noise(t, ch === 'S' ? 0.13 : 0.06, ch === 'S' ? 0.1 : 0.04, SND.music, 1900, 900); tone(210, t, 0.06, 'triangle', ch === 'S' ? 0.05 : 0.02, SND.music, {slide:150}); return; }
+  if (ch === 'H'){ noise(t, 0.035, 0.018, SND.music, 8000, 0, 'highpass'); return; }
+}
+function timp(f, t, vol){ tone(f, t, 0.7, 'sine', vol, SND.music, {slide:f*0.86}); tone(f*1.5, t, 0.25, 'sine', vol*0.25, SND.music); noise(t, 0.08, vol*0.12, SND.music, 300, 120, 'lowpass'); }
+function chordAt(song, s){ let cur = song.ch[0]; for (const c of song.ch){ if (c.at <= s) cur = c; else break; } return cur; }
 function musicTick(){
   const c = SND.ctx; if (!c || !G.on || c.state !== 'running') return;
-  if (SND.world !== G.world){ SND.world = G.world; SND.step = 0; SND.next = c.currentTime + 0.1; }
   let bossNear = false; G.mobs.forEach(m => { if (MOBS[m.t].boss && !m.gone) bossNear = true; });
-  const song = SONGS[G.world] || SONGS[0], bpm = song.bpm * (bossNear ? 1.18 : 1), sd = 60 / bpm / 4;
+  const key = bossNear ? 'boss' : G.world;
+  if (SND.world !== key){ SND.world = key; SND.step = 0; SND.next = c.currentTime + 0.1; }
+  const song = bossNear ? BOSS_SONG : (SONGS[G.world] || SONGS[0]), S = song.sty, sd = 60 / song.bpm / 4;
   if (SND.next < c.currentTime - 0.3) SND.next = c.currentTime + 0.05;
   while (SND.next < c.currentTime + 0.25){
-    const t = SND.next, st = SND.step % 16, bar = Math.floor(SND.step / 16) % 8;
-    const R = seeded(song.seed + bar*7 + st);
-    const r1 = R(), r2 = R();
-    // pad every 2 bars
-    if (st === 0 && bar % 2 === 0){ const chord = [0, 2, 4].map(k => noteF(song, k + [0,3,1,4][bar/2|0], -2)); chord.forEach((f,k) => { tone(f, t, sd*30, 'sawtooth', 0.035, SND.music, {a:0.8, lp:700, detune:k*6}); tone(f*1.003, t, sd*30, 'sawtooth', 0.025, SND.music, {a:0.8, lp:600}); }); }
+    const t = SND.next, s = SND.step % song.len, st = s % 16, loop = Math.floor(SND.step / song.len);
+    const cc = chordAt(song, s), r = cc.c.r, q = cc.c.q;
+    // strings pad + (second time round) a horn counter-line on the chord's third
+    if (cc.at === s){
+      const dur = cc.len*sd;
+      q.forEach((iv, k) => { let m = 48 + (r + iv) % 12; if (m < 53) m += 12; voice(t, dur, S.pad, [['sawtooth', midiF(m), 0.5, -8], ['sawtooth', midiF(m), 0.5, 8]], {a:Math.min(0.5, dur*0.3), rel:0.35, lp:1100, verb:0.6}); });
+      if (loop % 2 === 1) voice(t, dur*0.9, 0.03, [['sawtooth', midiF(60 + (r + q[1]) % 12), 1]], {a:0.2, rel:0.3, lp:900, vib:4, verb:0.6});
+      if (S.crash && s === 0) noise(t, 1.8, 0.05, SND.music, 5000, 0, 'highpass');
+    }
     // bass
-    if (st === 0 || st === 8 || (bossNear && st % 4 === 0)) tone(noteF(song, [0,3,1,4][bar>>1], -2), t, sd*3, 'triangle', 0.16, SND.music, {lp:500});
-    // melody (koto / shamisen style pluck)
-    if (r1 < (st % 4 === 0 ? 0.8 : 0.32)){ const deg = Math.floor(r2 * 8); tone(noteF(song, deg, 0), t, 0.5, song.wave, 0.07, SND.music, {lp: song.wave === 'sawtooth' ? 1800 : 3000, echo:true}); }
-    // drums (taiko + rim)
-    const dp = song.drum[st] || (bossNear && st % 2 === 0 && r1 < 0.5);
-    if (dp){ tone(st === 0 ? 120 : 160, t, 0.35, 'sine', st === 0 ? 0.42 : 0.26, SND.music, {slide:42}); noise(t, 0.08, 0.06, SND.music, 900, 300); }
-    if (st % 4 === 2) noise(t, 0.04, 0.025, SND.music, 7000, 0, 'highpass');
+    if (S.bass.includes(st)){ const nb = S.bass.find(b => b > st) ?? 16; const bm = 36 + (r % 12); voice(t, Math.max(0.12, (nb-st)*sd*0.9), 0.13, [['triangle', midiF(bm), 1], ['sine', midiF(bm)/2, 0.5]], {a:0.01, rel:0.06, lp:700}); }
+    // string ostinato (march / battle)
+    if (S.ost && st % S.ost === 0){ const om = 48 + (r % 12) + (st % 8 === 4 ? 7 : 0); voice(t, sd*0.8, 0.04, [['sawtooth', midiF(om), 1]], {a:0.01, rel:0.04, lp:1400}); }
+    // harp arpeggio over two octaves
+    if (S.harp && st % S.harp === 0){ const tones = []; [60, 72].forEach(o => q.forEach(iv => tones.push(o + (r + iv) % 12))); tones.sort((a,b)=>a-b); const pat = [0,1,2,3,4,5,4,3]; const n = tones[pat[(st / S.harp) % pat.length]]; voice(t, 0.9, S.harpVol, [['triangle', midiF(n), 1], ['sine', midiF(n)*2, 0.2]], {pluck:1, verb:0.5}); }
+    // melody
+    const mn = song.mel.get(s); if (mn) leadNote(S.lead, mn.m, t, mn.len*sd*0.95, S.lv);
+    // percussion
+    for (const k in S.dr){ const ch = S.dr[k][st]; if (!ch || ch === '.') continue; if (ch === 'T') timp(midiF(36 + r % 12), t, 0.3); else if (ch === 't') timp(midiF(36 + (r+7) % 12), t, 0.22); else drumHit(ch, t, song); }
+    if (S.roll && s % 64 >= 60) timp(midiF(36 + r % 12), t, 0.08 + (s%4)*0.04);
     SND.step++; SND.next += sd;
   }
 }
@@ -5550,6 +5627,18 @@ const START_SPINS = 3;
 const UNDERDOG = [{g:1.6, x:1.4}, {g:1.35, x:1.25}, {g:1.15, x:1.1}];
 function underdog(){ const t = save.power >= 0 ? POWERS[save.power].t : 9; return UNDERDOG[t] || {g:1, x:1}; }
 const KEEP_BONUS = [1500, 700, 0];
+// low-tier heroes (일반·희귀) get a free lucky re-spin at Lv 30 and Lv 50
+const FREE_SPIN_LV = [30, 50];
+function checkFreeSpin(){
+  if (save.power < 0) return;
+  save.fs = Array.isArray(save.fs) ? save.fs : [];
+  FREE_SPIN_LV.forEach(L => {
+    if (save.lvl < L || save.fs.includes(L)) return;
+    save.fs.push(L);
+    if (POWERS[save.power].t <= 1){ save.freeSpin = (save.freeSpin|0) + 1; persist(); setTimeout(() => toast(`🎁 Lv ${L} 선물! 공짜 룰렛 1번 (상점 B)`, '#ffd23f', 3500), 2200); }
+  });
+  persist();
+}
 function spin(){
   if (spinning) return; spinning = true; $('#bSpin').disabled = true; $('#bAgain').hidden = true;
   const tier = pickTier();
@@ -5913,7 +6002,7 @@ function buildWorld(wi){
   const spot = (minR=16) => { let x = (R()*2-1)*HALF, z = (R()*2-1)*HALF; if (Math.hypot(x,z) < minR) x += x<0 ? -minR : minR; return [x,z]; };
   // border walls
   const wallM = mat(W.wall);
-  [[0,-HALF-1,HALF*2+4,2],[0,HALF+1,HALF*2+4,2],[-HALF-1,0,2,HALF*2+4],[HALF+1,0,2,HALF*2+4]].forEach(([x,z,w,d])=>add(mesh(G_BOX, wallM, w, wi===2?14:3, d, x, wi===2?7:1.5, z)));
+  [[0,-HALF-1,HALF*2+4,2],[0,HALF+1,HALF*2+4,2],[-HALF-1,0,2,HALF*2+4],[HALF+1,0,2,HALF*2+4]].forEach(([x,z,w,d])=>add(mesh(G_BOX, wallM, w, W.deco==='castle'?14:3, d, x, W.deco==='castle'?7:1.5, z)));
 
   if (W.deco === 'darkforest'){
     for (let i=0;i<60;i++){ const p = mesh(G_CIRCLE, mat(W.ground2), 1,1,1, (R()*2-1)*HALF, 0.01, (R()*2-1)*HALF); p.scale.set(3+R()*6, 3+R()*6, 1); p.rotation.x = -Math.PI/2; add(p); }
@@ -5921,8 +6010,8 @@ function buildWorld(wi){
     add(mesh(G_SPHERE, glowMat('#f4f1d0', 0.15), 14, 14, 14, -70, 75, -150));
     for (let i=0;i<75;i++){
       const [x,z] = spot(); const sc = 0.7 + R()*0.8; const d = new THREE.Group(); d.position.set(x,0,z);
-      const leafC = ['#10241a','#143020','#18301f','#0e2a22'][Math.floor(R()*4)];
-      d.add(mesh(G_CYL, mat('#2a1e16'), 0.38*sc, 6*sc, 0.38*sc, 0, 3*sc, 0));
+      const leafC = (W.leaves || ['#10241a','#143020','#18301f','#0e2a22'])[Math.floor(R()*4)];
+      d.add(mesh(G_CYL, mat(W.trunk || '#2a1e16'), 0.38*sc, 6*sc, 0.38*sc, 0, 3*sc, 0));
       for (let k=0;k<3;k++){ const a = k*2.1 + R(); d.add(mesh(G_CONE, mat('#241a14'), 0.22*sc, 0.9*sc, 0.22*sc, Math.cos(a)*0.4*sc, 0.3*sc, Math.sin(a)*0.4*sc)); }
       d.add(mesh(G_CONE, mat(leafC), 2.4*sc, 3.6*sc, 2.4*sc, 0, 4.6*sc, 0));
       d.add(mesh(G_CONE, mat(shade(leafC, 1.2)), 1.9*sc, 3.2*sc, 1.9*sc, 0, 6.2*sc, 0));
@@ -5933,7 +6022,7 @@ function buildWorld(wi){
       const m = new THREE.Group(); m.position.set(x,0,z);
       m.add(mesh(G_CYL, mat('#d8d0e8'), 0.12*sc, 0.6*sc, 0.12*sc, 0, 0.3*sc, 0));
       m.add(mesh(G_SPHERE, glowMat(c), 0.45*sc, 0.25*sc, 0.45*sc, 0, 0.65*sc, 0)); add(m); }
-    for (let i=0;i<90;i++){ add(mesh(G_SPHERE, glowMat('#ffe98a'), 0.08,0.08,0.08, (R()*2-1)*HALF, 1+R()*5, (R()*2-1)*HALF)); }
+    for (let i=0;i<90;i++){ add(mesh(G_SPHERE, glowMat(W.spark || '#ffe98a'), 0.08,0.08,0.08, (R()*2-1)*HALF, 1+R()*5, (R()*2-1)*HALF)); }
     for (let i=0;i<30;i++){ const [x,z] = spot(8); const sc = 0.5 + R()*1.1; const rk = mesh(new THREE.DodecahedronGeometry(1, 0), mat(R()<0.5 ? '#3a3f46' : '#2e3338'), sc*1.2, sc*0.8, sc, x, sc*0.3, z); rk.rotation.set(R(), R()*6, R()); add(rk); SOLIDS.push({x, z, r:sc*0.95}); }
     for (let i=0;i<140;i++){ const [x,z] = spot(4); const gr = mesh(G_CONE, mat(R()<0.5 ? '#1d3a28' : '#24432c'), 0.12, 0.6+R()*0.6, 0.12, x, 0.35, z); gr.rotation.z = (R()-0.5)*0.5; add(gr); }
     // spider webs
@@ -5942,7 +6031,7 @@ function buildWorld(wi){
     // stone tiles
     for (let i=0;i<120;i++){ const t = mesh(G_BOX, mat(R()<0.5 ? W.ground2 : '#2f282c'), 3.6, 0.04, 3.6, Math.round((R()*2-1)*HALF/4)*4, 0.02, Math.round((R()*2-1)*HALF/4)*4); add(t); }
     // houses along streets
-    const roofM = mat('#6a1f24'), wallH = mat('#4a3328'), paper = glowMat('#ffd9a0');
+    const roofM = mat(W.roof || '#6a1f24'), wallH = mat('#4a3328'), paper = glowMat('#ffd9a0');
     for (let i=0;i<34;i++){
       const [x,z] = spot(18); const w = 5+R()*4, d = 4+R()*3, h = 3.5+R()*2.5; const hs = new THREE.Group(); hs.position.set(x,0,z); hs.rotation.y = Math.round(R()*4)*Math.PI/2;
       hs.add(mesh(G_BOX, wallH, w, h, d, 0, h/2, 0));
@@ -6009,7 +6098,7 @@ function buildWorld(wi){
   } else {
     // castle: wooden floor boards, pillars, paper doors, floating platforms
     for (let i=-HALF;i<=HALF;i+=3) add(mesh(G_BOX, mat(((i/3)|0)%2 ? W.ground : W.ground2), 3, 0.05, HALF*2, i, 0.02, 0));
-    const pillar = mat('#3a2216'), beam = mat('#2a160e'), doorM = glowMat('#f2dfb8'), frame = mat('#1e0f08');
+    const pillar = mat(W.door ? '#3a3070' : '#3a2216'), beam = mat(W.door ? '#2a2050' : '#2a160e'), doorM = glowMat(W.door || '#f2dfb8'), frame = mat('#1e0f08');
     for (let i=0;i<40;i++){ const [x,z] = spot(14); add(mesh(G_BOX, pillar, 1.2, 16, 1.2, x, 8, z), mesh(G_BOX, beam, 1.6, 0.6, 1.6, x, 0.3, z), mesh(G_BOX, beam, 1.6, 0.4, 1.6, x, 10, z)); SOLIDS.push({x, z, hw:0.85, hd:0.85, ry:0}); }
     for (let i=0;i<22;i++){
       const [x,z] = spot(16); const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y = Math.round(R()*4)*Math.PI/2 + (R()<0.3 ? 0.3 : 0);
@@ -6052,7 +6141,7 @@ function enterGame(){
   $('#hud').hidden = false; G.on = true; $('#hud').style.setProperty('--pc', POWERS[save.power].c);
   if (save.lvl < WORLDS[G.world].lv) G.world = 0;
   switchWorld(G.world, true);
-  rebuildHero(); renderSlots(); updateHud(true);
+  rebuildHero(); renderSlots(); updateHud(true); checkFreeSpin();
   if (!roomOn()) setTimeout(()=>{ if (!roomOn()) toast('혼자 모드 (친구와 하려면 같은 링크로 들어와요)', '#aaa3cf', 3500); }, 2500);
 }
 function rebuildHero(){
@@ -6067,7 +6156,7 @@ function switchWorld(wi, first){
   G.proj=[]; G.fx=[]; G.zones=[]; G.rings=[]; G.coins=[]; G.timers=[];
   G.d = {}; G.slowMap.clear(); G.isHost = false; G.seenBw = null; G.lastHostKey = null;
   G.spawnT = 0; G.bossT = 6; G.bw = 0; G.bwTimer = 5; G.waveT = WAVE_EVERY; G.waveN = 0; G.waveSeen = null;
-  G.siegeWin = 0;
+  G.siegeWin = 0; G.sg = Math.max(G.sg|0, save.siegeStage|0, 1); G.cap = []; G.allyT = 0;
   spawnPoint(); G.me.hp = maxHp(); G.me.dead = 0; $('#dead').hidden = true; if (G.hero) G.hero.visible = true;
   buildWorld(wi);
   $('#hWorld').textContent = WORLDS[wi].n;
@@ -6260,7 +6349,7 @@ $('#bResetNo').onclick = () => { $('#pReset').hidden = true; };
 $('#bResetYes').onclick = () => {
   if ((save.resets|0) >= MAX_RESETS) return;
   const keepName = save.name, keepAim = save.autoAim, used = (save.resets|0) + 1;
-  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, lvl:1, xp:0, gold:0, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
+  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
   persist();
   $('#pReset').hidden = true; G.on = false; $('#hud').hidden = true; $('#dead').hidden = true;
   G.mobs.forEach(m=>scene.remove(m.mesh)); G.mobs.clear();
@@ -6280,7 +6369,7 @@ $('#bWorldX').onclick = () => $('#pWorld').hidden = true;
 function renderShop(){
   $('#shopGold').textContent = fmt(save.gold) + ' 골드';
   $('#shopTitle').textContent = POWERS[save.power].n + ' 스킬 상점';
-  $('#bReroll').disabled = save.gold < REROLL_COST;
+  const fsN = save.freeSpin|0; $('#bReroll').disabled = !fsN && save.gold < REROLL_COST; $('#bReroll').textContent = fsN ? `🎁 공짜 (${fsN}번)` : '5,000 골드';
   renderShopSlots();
   const list = $('#skillList'); list.replaceChildren();
   SKILLS.forEach((S, i) => {
@@ -6316,8 +6405,9 @@ function renderShop(){
   });
 }
 $('#bReroll').onclick = () => {
-  if (save.gold < REROLL_COST) return;
-  save.gold -= REROLL_COST; save.power = -1; persist(); luckySpin = true; renderOdds();
+  if ((save.freeSpin|0) > 0) save.freeSpin--;
+  else { if (save.gold < REROLL_COST) return; save.gold -= REROLL_COST; }
+  save.power = -1; persist(); luckySpin = true; renderOdds();
   $('#pShop').hidden = true; G.on = false; $('#hud').hidden = true;
   $('#bSpin').hidden = false; $('#bSpin').disabled = false; $('#bGo').hidden = true;
   $('#roulRes').replaceChildren(Object.assign(document.createElement('p'),{className:'sub',textContent:'행운의 룰렛! 높은 등급이 더 잘 나와요. 역할도 다시 뽑혀요!'}));
@@ -6622,7 +6712,7 @@ function addXp(n){
   save.xp += Math.round(n * underdog().x);
   let up = false;
   while (save.xp >= xpNeed(save.lvl)){ save.xp -= xpNeed(save.lvl); save.lvl++; up = true; }
-  if (up){ G.me.hp = maxHp(); giveBuff(); toast(`레벨 업! Lv ${save.lvl}`, '#58d3ff', 1800); sfx.levelup();
+  if (up){ G.me.hp = maxHp(); giveBuff(); checkFreeSpin(); toast(`레벨 업! Lv ${save.lvl}`, '#58d3ff', 1800); sfx.levelup();
     const nw = WORLDS.findIndex(w => w.lv === save.lvl); if (nw > 0) setTimeout(()=>toast(`${WORLDS[nw].n} 월드가 열렸어요! (M)`, '#ffb020', 2600), 1900); }
 }
 
@@ -6715,19 +6805,21 @@ function hostSim(dt){
   // hp + death
   G.mobs.forEach(m => {
     const hp = displayHp(m); m.hp = Math.max(0, Math.min(m.hp, hp));
-    if (m.hp <= 0){ if (MOBS[m.t].boss) G.bossT = BOSS_RESPAWN; if (MOBS[m.t].core) G.siegeWin = SIEGE_REBUILD; m.lastHp = 0; removeMob(m.id, true); }
+    if (m.hp <= 0){ if (MOBS[m.t].boss) G.bossT = BOSS_RESPAWN; if (MOBS[m.t].core){ G.siegeWin = SIEGE_REBUILD; G.sgNext = siegeStage() + 1; } else if (MOBS[m.t].st){ const ti = SIEGE_TOWERS.findIndex(([x,z]) => Math.hypot(x-m.x, z-m.z) < 2); if (ti >= 0 && !G.cap.includes(ti)) G.cap.push(ti); } m.lastHp = 0; removeMob(m.id, true); }
   });
   if (W.siege){
     let st = 0; G.mobs.forEach(m => { if (MOBS[m.t].st) st++; });
     if (G.siegeWin > 0){ G.siegeWin -= dt; if (st) G.mobs.forEach(m => { if (MOBS[m.t].st) removeMob(m.id, false); }); }
     else if (!st){
-      SIEGE_TOWERS.forEach(([x,z]) => addMob(newMobId(), 9, x, z, MOBS[9].hp));
+      if (G.sgNext){ G.sg = G.sgNext; G.sgNext = 0; }
+      G.cap = [];
+      SIEGE_TOWERS.slice(0, siegeTowerCount(siegeStage())).forEach(([x,z], i) => { addMob(newMobId(), 9, x, z, MOBS[9].hp); });
       addMob(newMobId(), 10, SIEGE_CORE[0], SIEGE_CORE[1], MOBS[10].hp);
     }
   }
   // spawn
   let normal = 0, boss = null; G.mobs.forEach(m => { if (MOBS[m.t].boss) boss = m; else if (!MOBS[m.t].st) normal++; });
-  const cap = W.siege ? Math.min(18, 10 + 2*G.others.size) : Math.min(22, 12 + 3*G.others.size);
+  const cap = W.siege ? Math.min(24, 10 + 2*G.others.size + siegeStage()) : Math.min(22, 12 + 3*G.others.size);
   G.spawnT -= dt;
   if (normal < cap && G.spawnT <= 0){
     G.spawnT = normal < 6 ? 0.4 : SPAWN_EVERY;
@@ -6783,6 +6875,8 @@ function hostSim(dt){
   });
 }
 function clientSync(hostPr, dt){
+  if (hostPr && hostPr.sg != null) G.sg = clamp(Math.floor(num(hostPr.sg, 1)), 1, 999);
+  if (hostPr && Array.isArray(hostPr.cp)) G.cap = hostPr.cp.slice(0, 8).map(v => Math.floor(num(v, -1))).filter(v => v >= 0 && v < SIEGE_TOWERS.length);
   const list = hostPr && Array.isArray(hostPr.m) ? hostPr.m : null;
   if (!list) return;
   const ids = new Set();
@@ -6847,7 +6941,8 @@ function sendPresence(force){
       pr.wv = [G.waveN, Math.ceil(G.waveT)];
       pr.bt = Math.ceil(G.bossT);
       pr.bw = G.bwPos ? [G.bw, ...G.bwPos] : null;
-    } else { pr.m = null; pr.bt = null; pr.bw = null; pr.wv = null; }
+      pr.sg = siegeStage(); pr.cp = G.cap.slice(0, 8);
+    } else { pr.m = null; pr.bt = null; pr.bw = null; pr.wv = null; pr.sg = null; pr.cp = null; }
   }
   room.presence(pr).catch(()=>{});
 }
@@ -6874,8 +6969,37 @@ function siegeMarkers(){
   const ring = mesh(G_RING, glowMat('#ffd23f', 0.7), 4, 4, 1, 0, 0.1, 0); ring.rotation.x = -Math.PI/2; objBeacon.add(ring); objBeacon.userData.ring = ring;
   scene.add(objArrow, objBeacon);
 }
+const allyMeshes = new Map();
+function allyTowers(dt){
+  const on = isSiege() && G.on;
+  const want = new Set(on ? G.cap : []);
+  allyMeshes.forEach((g, i) => { if (!want.has(i)){ scene.remove(g); allyMeshes.delete(i); burst(g.position.x, 3, g.position.z, '#7ec8ff', 16, 1.5); } });
+  want.forEach(i => {
+    if (allyMeshes.has(i)) return;
+    const [x, z] = SIEGE_TOWERS[i]; const g = new THREE.Group();
+    g.add(mesh(G_CYL, mat('#2e4a7a'), 2.2, 1.2, 2.2, 0, 0.6, 0), mesh(G_CYL, mat('#4a6fb0'), 1.4, 5, 1.4, 0, 3.5, 0), mesh(G_CYL, mat('#2e4a7a'), 2, 0.6, 2, 0, 6.2, 0));
+    const orb = mesh(G_SPHERE, glowMat('#7ec8ff'), 1.1, 1.1, 1.1, 0, 7.4, 0); g.add(orb); g.userData.orb = orb;
+    const flag = mesh(G_BOX, glowMat('#58d3ff'), 0.08, 1, 1.4, 0.7, 9.2, 0); g.add(flag, mesh(G_CYL, mat('#ddd'), 0.08, 2.6, 0.08, 0, 8.6, 0));
+    g.position.set(x, 0, z); shad(g, true, false); scene.add(g); allyMeshes.set(i, g);
+    burst(x, 4, z, '#7ec8ff', 30, 2.2); if (G.on) toast('🛡 탑을 빼앗았어요! 이제 우리 편이에요', '#7ec8ff', 1800);
+  });
+  if (!allyMeshes.size) return;
+  allyMeshes.forEach(g => { g.userData.orb.position.y = 7.4 + Math.sin(performance.now()/300)*0.25; });
+  G.allyT -= dt; if (G.allyT > 0) return; G.allyT = 1.6;
+  allyMeshes.forEach(g => {
+    let best = null, bd = 16;
+    G.mobs.forEach(m => { if (!mobAlive(m) || MOBS[m.t].st) return; const d = Math.hypot(m.x-g.position.x, m.z-g.position.z); if (d < bd){ bd = d; best = m; } });
+    if (!best) return;
+    const sx = g.position.x, sz = g.position.z, sy = 7.4, dx = best.x-sx, dz = best.z-sz, dy = 1-sy, L = Math.hypot(dx,dy,dz);
+    const bolt = mesh(G_CYL, glowMat('#7ec8ff', 0.85), 0.22, L, 0.22, (sx+best.x)/2, (sy+1)/2, (sz+best.z)/2);
+    bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(dx/L, dy/L, dz/L)); scene.add(bolt);
+    G.fx.push({mesh:bolt, life:0.18, max:0.18, kind:'fade'}); burst(best.x, 1, best.z, '#7ec8ff', 8, 0.8);
+    if (G.isHost){ const dmg = Math.round((60 + save.lvl*15) * (1 + 0.2*(siegeStage()-1))); G.d[best.id] = (G.d[best.id]||0) + dmg; }
+  });
+}
 function siegeLocal(dt){
   siegeMarkers();
+  allyTowers(dt);
   const on = isSiege() && G.on;
   const o = on ? siegeObjective() : {m:null};
   objArrow.visible = objBeacon.visible = !!o.m && !G.me.dead;
@@ -6895,7 +7019,7 @@ function siegeLocal(dt){
     const range = M.core ? 15 : 17, d = Math.hypot(m.x-G.me.x, m.z-G.me.z);
     if (d > range){ m.atkT = Math.max(m.atkT||0, 0.6); return; }
     m.atkT = (m.atkT ?? 0.8) - dt;
-    if (m.atkT <= 0){ m.atkT = M.core ? 3.0 : 2.4; towerShot(m); }
+    if (m.atkT <= 0){ m.atkT = Math.max(1.4, (M.core ? 3.0 : 2.4) - 0.1*(siegeStage()-1)); towerShot(m); }
   });
 }
 function towerShot(m){
@@ -6912,14 +7036,15 @@ function towerShot(m){
     bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(dx/L, dy/L, dz/L)); scene.add(bolt);
     G.fx.push({mesh:bolt, life:0.18, max:0.18, kind:'fade'});
     burst(x, 0.5, z, M.core ? '#7ef9ff' : '#ff4a6a', 14, 1.2);
-    if (!G.me.dead && Math.hypot(G.me.x-x, G.me.z-z) < R + 0.5){ damageMe(maxHp() * (M.core ? 0.2 : 0.14)); shake(0.25); }
+    if (!G.me.dead && Math.hypot(G.me.x-x, G.me.z-z) < R + 0.5){ damageMe(maxHp() * Math.min(0.45, (M.core ? 0.2 : 0.14) * (1 + 0.1*(siegeStage()-1)))); shake(0.25); }
   }});
 }
 function siegeVictory(){
   if (!isSiege()) return;
-  const bonus = 400 * (siegeTier(save.lvl) + 1);
-  save.gold += bonus; saveTimer = 1;
-  sfx.levelup(); shake(0.6); const vt = () => toast(`🏆 성채 함락! 보너스 ${fmt(bonus)} 골드 · ${SIEGE_REBUILD}초 뒤 새 성채`, '#ffd23f', 4000); vt(); setTimeout(vt, 1900);
+  const sg = siegeStage();
+  const bonus = Math.round(400 * (siegeTier(save.lvl) + 1) * (1 + 0.5*(sg-1)));
+  save.gold += bonus; save.siegeStage = Math.max(save.siegeStage|0, sg + 1); save.siegeBest = Math.max(save.siegeBest|0, sg); saveTimer = 1; persist();
+  sfx.levelup(); shake(0.6); const vt = () => toast(`🏆 성채 ${sg}단계 함락! 보너스 ${fmt(bonus)} 골드 · ${SIEGE_REBUILD}초 뒤 ${sg+1}단계`, '#ffd23f', 4000); vt(); setTimeout(vt, 1900);
   for (let i=0;i<6;i++) G.timers.push({t:i*0.25, f:()=>burst(SIEGE_CORE[0]+rnd(-6,6), rnd(2,8), SIEGE_CORE[1]+rnd(-6,6), ['#ffd23f','#7ef9ff','#ff6a9a'][i%3], 24, 2)});
 }
 
@@ -7150,7 +7275,7 @@ function updateHud(force){
     if (core){ $('#hBossName').textContent = `🔷 성의 수정  ${fmt(Math.max(0,displayHp(core)))} / ${fmt(MOBS[10].hp)}`; $('#hBossHp').style.width = (Math.max(0,displayHp(core))/MOBS[10].hp*100)+'%'; }
     else { $('#hBossName').textContent = '🏗️ 새 성채를 세우는 중...'; $('#hBossHp').style.width = '0%'; }
     const o = siegeObjective();
-    $('#hWave').textContent = o.m ? `🎯 ${o.label}${o.left > 1 ? ` (${o.left}개 남음)` : ''} · ${Math.round(Math.hypot(o.m.x-G.me.x, o.m.z-G.me.z))}m` : '🎯 성채가 다시 세워질 때까지 기다려요';
+    $('#hWave').textContent = `🏰 ${siegeStage()}단계 · ` + (o.m ? `🎯 ${o.label}${o.left > 1 ? ` (${o.left}개 남음)` : ''} · ${Math.round(Math.hypot(o.m.x-G.me.x, o.m.z-G.me.z))}m` : '🎯 다음 성채가 세워질 때까지 기다려요');
   }
   else if (boss){ $('#hBossName').textContent = `${MOBS[boss.t].n}  ${fmt(Math.max(0,displayHp(boss)))} / ${fmt(MOBS[boss.t].hp)}`; $('#hBossHp').style.width = (Math.max(0,displayHp(boss))/MOBS[boss.t].hp*100)+'%'; }
   else { $('#hBossName').textContent = `${MOBS[W.boss].n} 등장까지 ${Math.max(0,Math.ceil(G.bossT))}초`; $('#hBossHp').style.width = '0%'; }
