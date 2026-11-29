@@ -5332,6 +5332,17 @@ const POWERS = [
   {n:'파도 검술',   t:5, c:'#4fc3ff', e:'파도', tr:'heal',  d:'파도처럼 끝없이 이어져요'},
   {n:'은하 검술',   t:6, c:'#7b8cff', e:'은하', tr:'slow',  d:'우주를 베는 전설의 칼'},
   {n:'창세 검술',   t:6, c:'#ff8af0', e:'창세', tr:'heal',  d:'세상을 만든 첫 번째 칼'},
+  // element colours used by role skills (never rolled)
+  {n:'물결', t:0, c:'#4fc3ff', e:'물결', tr:'slow',  d:'', hidden:1},
+  {n:'화염', t:0, c:'#ff5a1f', e:'화염', tr:'burn',  d:'', hidden:1},
+  {n:'벽력', t:0, c:'#ffe14d', e:'벽력', tr:'chain', d:'', hidden:1},
+  {n:'질풍', t:0, c:'#8dffc4', e:'질풍', tr:'none',  d:'', hidden:1},
+  {n:'월광', t:0, c:'#c9a8ff', e:'월광', tr:'none',  d:'', hidden:1},
+  {n:'일륜', t:0, c:'#ffb020', e:'일륜', tr:'burn',  d:'', hidden:1},
+  {n:'꽃잎', t:0, c:'#ff8fc8', e:'꽃잎', tr:'none',  d:'', hidden:1},
+  {n:'성광', t:0, c:'#fff3b0', e:'성광', tr:'none',  d:'', hidden:1},
+  {n:'대지', t:0, c:'#c2a57e', e:'대지', tr:'slow',  d:'', hidden:1},
+  {n:'강철', t:0, c:'#cfd8e8', e:'강철', tr:'none',  d:'', hidden:1}
 ];
 const SKILLS = [
   {s:'베기',       k:'slash',  dmg:26,  cd:0.4,  cost:0,     d:'앞을 크게 베어요 (근접)'},
@@ -5350,11 +5361,68 @@ const SKILLS = [
   {s:'천검 폭우',   k:'storm',  dmg:80,  cd:10,   cost:13000, d:'하늘에서 칼 8자루가 꽂혀요'},
   {s:'오의',       k:'ult',    dmg:450, cd:25,   cost:18000, d:'이 검술의 마지막 비기'},
 ];
+// every role fights differently: same 15 slots (same unlock price), different moves
+const C = i => SKILLS[i].cost;
+const ROLE_SKILLS = [
+  [ // 딜러: 숨결 검술 — elemental sword forms
+    {s:'베기',               k:'slash',  dmg:28,  cd:0.4, d:'앞을 크게 베어요 (근접)'},
+    {s:'연속 베기',           k:'combo',  dmg:19,  cd:1.1, d:'세 번 연달아 베어요 (근접)'},
+    {s:'검기 날리기',         k:'proj',   dmg:25,  cd:0.7, d:'초승달 검기를 날려요'},
+    {s:'물결 1형 · 흐르는 물살', k:'wave', dmg:32, cd:2.5, ex:'물결', d:'물처럼 굽이치며 앞으로 네 번 베어요 · 적이 느려져요'},
+    {s:'화염 2형 · 불수레',     k:'dash',  dmg:62, cd:4,   ex:'화염', d:'불꽃 바퀴처럼 굴러 적을 뚫고 지나가요 · 불이 붙어요'},
+    {s:'벽력 3형 · 번개 일섬',   k:'dash',  dmg:72, cd:4.5, ex:'벽력', len:16, d:'번개처럼 아주 길게 뚫고 지나가요 · 번개가 옮겨 붙어요'},
+    {s:'질풍 4형 · 칼바람 회오리', k:'flurry', dmg:24, cd:3.5, ex:'질풍', d:'회오리 칼바람이 열 번 몰아쳐요'},
+    {s:'월광 5형 · 초승달 난무',  k:'spread7', dmg:26, cd:3, ex:'월광', d:'달빛 초승달 7개를 부채꼴로 흩뿌려요'},
+    {s:'물결 6형 · 소용돌이',    k:'spin2', dmg:50, cd:4,   ex:'물결', d:'두 바퀴 소용돌이로 주변을 휩쓸어요 · 느려져요'},
+    {s:'숨 고르기',            k:'focus', dmg:0,  cd:16,  d:'숨을 골라 6초 동안 공격력 +50%, 체력도 조금 회복'},
+    {s:'벽력 7형 · 천둥 연격',   k:'chain', dmg:56, cd:4,   ex:'벽력', d:'적 7마리를 번개처럼 이어 베어요'},
+    {s:'화염 8형 · 불꽃 승천',   k:'rise',  dmg:92, cd:6,   ex:'화염', d:'불기둥처럼 솟구치며 위로 베어 올려요 (근접)'},
+    {s:'월광 9형 · 달그림자 베기', k:'beam', dmg:72, cd:5,   ex:'월광', d:'길게 뻗는 달빛 칼날로 일렬을 베어요'},
+    {s:'일륜 10형 · 태양 바퀴',  k:'sun',   dmg:82, cd:7,   ex:'일륜', d:'태양 같은 불바퀴가 굴러가다 터져요'},
+    {s:'오의 · 칠색 숨결',      k:'ult7',  dmg:500, cd:25, d:'일곱 숨결을 한꺼번에 몰아치는 마지막 비기'},
+  ],
+  [ // 탱커: 거신 체술 — body, giant form, steel skin, petal blades
+    {s:'몸통 박치기',           k:'bash',   dmg:30,  cd:0.5, d:'앞으로 들이받아요 (근접)'},
+    {s:'철권 연타',             k:'combo',  dmg:20,  cd:1.1, ex:'강철', d:'주먹 세 번 연타 (근접)'},
+    {s:'땅 울리기',             k:'stomp',  dmg:32,  cd:1.6, ex:'대지', d:'발을 굴러 주변을 흔들어요 · 느려져요'},
+    {s:'강철 피부',             k:'harden', dmg:0,   cd:11,  ex:'강철', d:'4초 동안 몸이 강철로 변해 거의 안 아파요'},
+    {s:'어깨 돌진',             k:'dash',   dmg:60,  cd:4,   ex:'강철', d:'어깨로 밀고 들어가 뚫고 지나가요'},
+    {s:'대지 가르기',           k:'quake',  dmg:46,  cd:4,   ex:'대지', d:'땅을 갈라 앞으로 다섯 번 터져요'},
+    {s:'거신 강림',             k:'giant',  dmg:0,   cd:32,  d:'12초 동안 거인이 돼요 · 받는 피해 -50%, 공격력 +40%'},
+    {s:'하늘 내려찍기',          k:'leap',   dmg:125, cd:6,   ex:'대지', d:'뛰어올라 내려찍어요 (근접)'},
+    {s:'꽃잎 칼날',             k:'petals', dmg:15,  cd:9,   ex:'꽃잎', d:'칼날 꽃잎 수백 장이 내 주변을 3초 동안 휘감아요'},
+    {s:'수호의 자세',           k:'heal',   dmg:0,   cd:12,  d:'체력 회복 + 3초 보호막'},
+    {s:'바위 기둥',             k:'pillars', dmg:70, cd:6,   ex:'대지', d:'땅에서 바위 기둥 다섯 개가 솟아요'},
+    {s:'거신의 포효',           k:'roar',   dmg:22,  cd:9,   d:'크게 울부짖어 주변 적을 느리게 하고 몸을 지켜요'},
+    {s:'강철 회전',             k:'spin3',  dmg:56,  cd:5,   ex:'강철', d:'세 바퀴 돌며 주변을 모두 쳐요 (근접)'},
+    {s:'꽃잎 폭풍 · 천갈래',     k:'petalstorm', dmg:24, cd:12, ex:'꽃잎', d:'노린 곳에 꽃잎 칼날 폭풍이 4초 동안 몰아쳐요'},
+    {s:'오의 · 거신의 주먹',     k:'titan',  dmg:520, cd:25,  ex:'대지', d:'하늘에서 거인의 주먹이 떨어져요'},
+  ],
+  [ // 힐러: 성가 마법 — prayer, white magic, spirit form
+    {s:'빛의 지팡이',           k:'proj',   dmg:24,  cd:0.45, ex:'성광', d:'빛 구슬을 쏴요'},
+    {s:'별빛 화살',             k:'burst',  dmg:17,  cd:1.1, ex:'성광', d:'별빛 화살 세 발'},
+    {s:'치유의 기도',           k:'prayer', dmg:0,   cd:8,   d:'나와 12m 안의 가족 체력을 30% 채워요'},
+    {s:'꽃의 결계',             k:'sanct',  dmg:12,  cd:9,   ex:'꽃잎', d:'5초 동안 꽃밭 결계: 안의 가족은 회복, 적은 피해'},
+    {s:'빛기둥',               k:'meteor', dmg:72,  cd:3.5, ex:'성광', d:'노린 곳에 빛기둥이 내리꽂혀요'},
+    {s:'보호의 노래',           k:'protect', dmg:0,  cd:12,  d:'나와 12m 안의 가족에게 3초 보호막'},
+    {s:'별의 비',              k:'storm',  dmg:60,  cd:8,   ex:'성광', d:'하늘에서 별 8개가 떨어져요'},
+    {s:'정화의 고리',           k:'purify', dmg:46,  cd:4,   ex:'성광', d:'빛의 고리로 주변 적을 치고 내 체력도 조금 회복'},
+    {s:'천사의 날개',           k:'wings',  dmg:0,   cd:14,  d:'날개를 펴고 날아올라 노린 곳으로 이동해요 · 회복 20%'},
+    {s:'수호의 자세',           k:'heal',   dmg:0,   cd:12,  d:'체력 회복 + 3초 보호막'},
+    {s:'빛의 사슬',             k:'chain',  dmg:50,  cd:4,   ex:'성광', d:'빛이 적 5마리를 이어 쳐요'},
+    {s:'성광 일직선',           k:'beam',   dmg:66,  cd:3.5, ex:'성광', d:'길게 뻗는 빛줄기'},
+    {s:'대지의 숨결',           k:'gaia',   dmg:0,   cd:25,  d:'20m 안의 가족 모두 체력 50% 회복'},
+    {s:'환수 변신 · 빛의 형상',   k:'esper',  dmg:0,   cd:35,  d:'10초 동안 빛의 정령으로 변신: 공격력 +60%, 빛 구슬이 저절로 적을 쫓아가요'},
+    {s:'오의 · 천상의 성가',     k:'holy',   dmg:480, cd:25,  ex:'성광', d:'거대한 빛이 터지고 주변 가족을 모두 치유해요'},
+  ],
+].map(set => set.map((S, i) => Object.assign({cost: C(i)}, S)));
+const EXI = n => POWERS.findIndex(p => p.hidden && p.n === n);
+const SK = (i, role) => { const r = role ?? save.role; return (ROLE_SKILLS[r] || SKILLS)[i] || SKILLS[i]; };
 const MAX_SKILL_LV = 10;
 const REROLL_COST = 5000;
 const WAVE_EVERY = 25;
-const skillName = (pw,i) => `${POWERS[pw].e} ${i+1}식 · ${SKILLS[i].s}`;
-const skillShort = i => SKILLS[i].s;
+const skillName = (pw,i) => save.role >= 0 ? SK(i).s : `${POWERS[pw].e} ${i+1}식 · ${SKILLS[i].s}`;
+const skillShort = i => SK(i).s.replace(/^.*· /, '');
 const upCost = (i,lv) => Math.round((SKILLS[i].cost*0.35 + 80) * lv);
 
 // mob types (global index)
@@ -5661,7 +5729,7 @@ function spin(){
   })(t0);
 }
 function finishSpin(tier){
-  const list = POWERS.map((p,i)=>({p,i})).filter(o=>o.p.t===tier);
+  const list = POWERS.map((p,i)=>({p,i})).filter(o=>o.p.t===tier && !o.p.hidden);
   const pick = list[Math.floor(Math.random()*list.length)];
   save.power = pick.i; persist();
   [0,1,2].forEach((k,i)=>setTimeout(()=>beep(700+tier*120+i*160,0.12,0.05), i*110));
@@ -6368,11 +6436,11 @@ $('#bShopX').onclick = () => $('#pShop').hidden = true;
 $('#bWorldX').onclick = () => $('#pWorld').hidden = true;
 function renderShop(){
   $('#shopGold').textContent = fmt(save.gold) + ' 골드';
-  $('#shopTitle').textContent = POWERS[save.power].n + ' 스킬 상점';
+  $('#shopTitle').textContent = POWERS[save.power].n + (save.role >= 0 ? ' · ' + ['숨결 검술','거신 체술','성가 마법'][save.role] : '') + ' 스킬 상점';
   const fsN = save.freeSpin|0; $('#bReroll').disabled = !fsN && save.gold < REROLL_COST; $('#bReroll').textContent = fsN ? `🎁 공짜 (${fsN}번)` : '5,000 골드';
   renderShopSlots();
   const list = $('#skillList'); list.replaceChildren();
-  SKILLS.forEach((S, i) => {
+  SKILLS.forEach((S0, i) => { const S = SK(i);
     const lv = save.skills[i];
     const row = document.createElement('div'); row.className = 'skill' + (lv ? ' drag' : '');
     if (lv) row.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; e.preventDefault(); armDrag(e, i, -1); });
@@ -6468,7 +6536,7 @@ const BUFFS = [
 const BUFF_TIME = 30;
 const buffOn = k => G.buff && G.buff.k === k && G.buff.t > 0;
 function giveBuff(){ const b = BUFFS[Math.floor(Math.random()*BUFFS.length)]; G.buff = {k:b.k, n:b.n, t:BUFF_TIME}; setTimeout(()=>toast('랜덤 버프! ' + b.n + ' (30초)', '#58d3ff', 2200), 1900); }
-function powerMult(si, lv){ return (buffOn('atk') ? 1.5 : 1) * (save.role >= 0 ? myRole().atk : 1) * TIERS[POWERS[save.power].t].m * (1 + 0.08*(save.lvl-1)) * (1 + 0.22*((lv||save.skills[si])-1)); }
+function powerMult(si, lv){ return (buffOn('atk') ? 1.5 : 1) * (G.me.focusT > 0 ? 1.5 : 1) * (G.me.giantT > 0 ? 1.4 : 1) * (G.me.esperT > 0 ? 1.6 : 1) * (save.role >= 0 ? myRole().atk : 1) * TIERS[POWERS[save.power].t].m * (1 + 0.08*(save.lvl-1)) * (1 + 0.22*((lv||save.skills[si])-1)); }
 function mobAlive(m){ return !m.gone && displayHp(m) > 0; }
 function sumD(id){
   let s = G.d[id] || 0;
@@ -6599,17 +6667,18 @@ function castSlot(i, aimAt){
   if (!G.on || G.me.dead) return;
   const si = save.slots[i]; if (si < 0 || !save.skills[si]) return;
   if (G.cds[si] > 0) return;
-  G.cds[si] = SKILLS[si].cd * (buffOn('cd') ? 0.6 : 1);
+  G.cds[si] = SK(si).cd * (buffOn('cd') || G.me.focusT > 0 ? 0.6 : 1);
   updateAim();
   if (aimAt){ G.aim.x = aimAt.x; G.aim.z = aimAt.z; }
   const origin = {x:G.me.x, z:G.me.z};
-  castSkill(si, origin, {x:G.aim.x, z:G.aim.z}, save.power, true);
+  castSkill(si, origin, {x:G.aim.x, z:G.aim.z}, save.power, true, G.hero, save.role);
   G.atkSeq = (G.atkSeq + 1) % 100000;
   G.lastAtk = [G.atkSeq, si, Math.round(G.aim.x*10), Math.round(G.aim.z*10)];
   if (G.hero) G.hero.userData.swing = 1;
 }
-function castSkill(si, o, aim, pw, mine, ownerMesh){
-  const S = SKILLS[si];
+function castSkill(si, o, aim, pw, mine, ownerMesh, role){
+  const S = SK(si, role);
+  if (S.ex){ const e = EXI(S.ex); if (e >= 0) pw = e; }
   let dx = aim.x - o.x, dz = aim.z - o.z; const L = Math.hypot(dx,dz);
   if (L < 0.01){ dx = 0; dz = 1; } else { dx/=L; dz/=L; }
   const dmg = mine ? S.dmg * powerMult(si) : 0;
@@ -6650,7 +6719,7 @@ function castSkill(si, o, aim, pw, mine, ownerMesh){
       if (mine) G.mobs.forEach(m => { if (mobAlive(m) && segDist(m.x,m.z,o.x,o.z,o.x+dx*len,o.z+dz*len) < MOBS[m.t].r+0.8) hitMob(m, dmg, pw); });
       break; }
     case 'dash': {
-      const len = 10;
+      const len = S.len || 10;
       if (mine){ G.me.dashT = 0.22; G.me.dashDir = {x:dx, z:dz}; G.me.shield = Math.max(G.me.shield, 0.4);
         G.mobs.forEach(m => { if (mobAlive(m) && segDist(m.x,m.z,o.x,o.z,o.x+dx*len,o.z+dz*len) < MOBS[m.t].r+1.5) G.timers.push({t:0.25, f:()=>{ hitMob(m, dmg, pw); slashArc(m.x, m.z, Math.random()*6, 2.4, 2.4, pw, {tilt:rnd(-0.9,0.9)}); }}); }); }
       beamFx(o.x, o.z, dx, dz, len, pw, 0.18);
@@ -6685,6 +6754,51 @@ function castSkill(si, o, aim, pw, mine, ownerMesh){
       break; }
     case 'orb': spawnProj(pw, o.x, o.z, dx, dz, {dmg, mine, r:1.4, speed:12, life:3, pierce:999}); break;
     case 'storm': for (let k=0;k<8;k++){ const a = Math.random()*Math.PI*2, r = Math.random()*7; meteor(ax+Math.cos(a)*r, az+Math.sin(a)*r, 3.5, dmg, pw, mine, 0.4 + k*0.15, true); } break;
+    case 'wave': for (let k=0;k<4;k++) G.timers.push({t:k*0.1, f:()=>{ const d = 2 + k*2.6, sx = o.x + dx*d + Math.cos(ang)*Math.sin(k*1.7)*1.6, sz = o.z + dz*d - Math.sin(ang)*Math.sin(k*1.7)*1.6;
+        slashArc(sx, sz, ang + Math.sin(k*1.7)*0.5, 3.4, 2.4, pw, {tilt:k%2 ? 0.6 : -0.6, life:0.3}); burst(sx, 0.6, sz, POWERS[pw].c, 6, 0.8); if (mine) mobsNear(sx, sz, 3.4).forEach(m => hitMob(m, dmg, pw)); }}); break;
+    case 'spread7': for (let k=-3;k<=3;k++){ const a = ang + k*0.17; spawnProj(pw, o.x, o.z, Math.sin(a), Math.cos(a), {dmg, mine, r:0.45, life:0.9}); } break;
+    case 'spin2': case 'spin3': { const n = S.k === 'spin3' ? 3 : 2; for (let k=0;k<n;k++) G.timers.push({t:k*0.18, f:()=>{ const p = mine ? {x:G.me.x, z:G.me.z} : o; slashArc(p.x, p.z, ang + k, 5.6 + k*0.6, Math.PI*2, pw, {life:0.32, spin:k%2 ? -13 : 13, y:0.4 + k*0.4}); meleeHit(p, ang, 5.8 + k*0.6, Math.PI, dmg, pw, mine); }}); if (mine) shake(0.15); break; }
+    case 'focus': { if (mine){ G.me.focusT = 6; G.me.hp = Math.min(maxHp(), G.me.hp + maxHp()*0.12); addNum(G.me.x, 3, G.me.z, '숨 고르기', '#7ef9ff'); } const r = mesh(G_RING, glowMat('#7ef9ff', 0.8), 2, 2, 1, o.x, 0.2, o.z); r.rotation.x = -Math.PI/2; scene.add(r); G.fx.push({mesh:r, life:0.9, max:0.9, kind:'rise'}); break; }
+    case 'rise': slashArc(o.x, o.z, ang, 4.6, 2.4, pw, {vertical:1, center:Math.PI/4, y:0, life:0.35}); slashArc(o.x, o.z, ang+Math.PI, 4.2, 2.2, pw, {vertical:1, center:Math.PI/3, y:0.3, life:0.3});
+      for (let k=0;k<4;k++) G.timers.push({t:k*0.06, f:()=>burst(o.x+dx*2, 1 + k*1.5, o.z+dz*2, POWERS[pw].c, 10, 1.2)}); explode(o.x+dx*2, o.z+dz*2, 4.6, dmg, pw, mine); if (mine) shake(0.25); break;
+    case 'sun': { const fl = 0.9; spawnProj(pw, o.x, o.z, dx, dz, {dmg:dmg*0.5, mine, r:1.6, speed:14, life:fl, pierce:999}); const ex = o.x+dx*14*fl, ez = o.z+dz*14*fl;
+      G.timers.push({t:fl, f:()=>{ explode(ex, ez, 6, dmg, pw, mine); slashArc(ex, ez, 0, 6, Math.PI*2, pw, {life:0.4, spin:10, y:0.5}); if (mine) shake(0.3); }}); break; }
+    case 'ult7': { const els = ['물결','화염','벽력','질풍','월광','일륜','성광'];
+      els.forEach((n, k) => G.timers.push({t:k*0.1, f:()=>{ const e = EXI(n); const p = mine ? {x:G.me.x, z:G.me.z} : o; slashArc(p.x, p.z, ang + k*0.9, 5 + k*1.2, Math.PI*2, e, {life:0.4, spin:k%2 ? -10 : 10, y:0.3 + k*0.35}); burst(p.x, 1.5, p.z, POWERS[e].c, 12, 1.4); if (mine) mobsNear(p.x, p.z, 5 + k*1.2).forEach(m => hitMob(m, dmg/7, e)); }}));
+      G.timers.push({t:0.8, f:()=>{ const p = mine ? {x:G.me.x, z:G.me.z} : o; explode(p.x, p.z, 13, dmg*0.6, pw, mine); if (mine) shake(0.5); }}); if (mine) toast(S.s + '!', '#ffffff', 1400); break; }
+    case 'bash': { if (mine){ G.me.dashT = 0.12; G.me.dashDir = {x:dx, z:dz}; } G.timers.push({t:0.1, f:()=>{ const p = mine ? {x:G.me.x, z:G.me.z} : o; slashArc(p.x, p.z, ang, 3.8, 1.8, pw, {tilt:0, life:0.2}); burst(p.x+dx*2, 1, p.z+dz*2, POWERS[pw].c, 8, 1); meleeHit(p, ang, 4.2, 1.0, dmg, pw, mine); }}); break; }
+    case 'stomp': explode(o.x, o.z, 5.5, dmg, pw, mine); { const r = mesh(G_RING, glowMat(POWERS[pw].c, 0.8), 1, 1, 1, o.x, 0.15, o.z); r.rotation.x = -Math.PI/2; scene.add(r); G.fx.push({mesh:r, life:0.4, max:0.4, kind:'ring', rad:6}); } if (mine){ shake(0.2); mobsNear(o.x, o.z, 5.5).forEach(m => G.slowMap.set(m.id, performance.now() + 1500)); } break;
+    case 'harden': { if (mine){ G.me.steelT = 4; toast('🛡 강철 피부!', '#cfd8e8', 1200); } const ow = ownerMesh; if (ow){ ow.userData.steel = 4; } burst(o.x, 1.5, o.z, '#cfd8e8', 20, 1.2); break; }
+    case 'quake': for (let k=0;k<5;k++){ const qx = o.x + dx*(3 + k*3), qz = o.z + dz*(3 + k*3); G.timers.push({t:k*0.12, f:()=>{ explode(qx, qz, 3.2, dmg, pw, mine); burst(qx, 0.4, qz, '#8a7a6a', 10, 1.2); if (mine) shake(0.08); }}); } break;
+    case 'giant': { if (mine){ G.me.giantT = 12; toast('⛰ 거신 강림!', '#ffb020', 1600); shake(0.5); } if (ownerMesh) ownerMesh.userData.giant = 12; burst(o.x, 2, o.z, '#ffb020', 40, 2.5); if (SND.ctx) sfx.roar(); break; }
+    case 'petals': case 'petalstorm': case 'sanct': {
+      const big = S.k === 'petalstorm', at = S.k === 'petals' ? o : {x:ax, z:az}, rad = big ? 8 : S.k === 'sanct' ? 6 : 6.5;
+      const m = mesh(G_CIRCLE, powerMat(pw, 0.3), rad, rad, 1, at.x, 0.06, at.z); m.rotation.x = -Math.PI/2; scene.add(m);
+      G.zones.push({mesh:m, x:at.x, z:at.z, rad, life:S.k === 'sanct' ? 5 : big ? 4 : 3, tick:0, dmg, pw, mine, follow:S.k === 'petals' && mine, petals:S.k !== 'sanct', heal:S.k === 'sanct' ? 0.04 : 0}); break; }
+    case 'pillars': for (let k=0;k<5;k++){ const a = k*1.256, px = ax + Math.cos(a)*3, pz = az + Math.sin(a)*3; G.timers.push({t:0.2 + k*0.08, f:()=>{ const pl = mesh(G_CYL, mat('#8a6a4a'), 1.2, 5, 1.2, px, 2.5, pz); scene.add(pl); G.fx.push({mesh:pl, life:0.9, max:0.9, kind:'fade'}); explode(px, pz, 2.8, dmg, pw, mine); }}); marker(ax, az, 5.5, pw, 0.2); } break;
+    case 'roar': { explode(o.x, o.z, 9, dmg, pw, mine); if (mine){ G.me.shield = Math.max(G.me.shield, 2); mobsNear(o.x, o.z, 9).forEach(m => G.slowMap.set(m.id, performance.now() + 3000)); shake(0.35); } if (SND.ctx) sfx.roar(); break; }
+    case 'titan': { marker(ax, az, 11, pw, 0.9); const fist = mesh(G_BOX, mat('#b08a60'), 4, 5, 4, ax, 30, az); scene.add(fist); G.fx.push({mesh:fist, life:0.9, max:0.9, kind:'drop', y0:30});
+      G.timers.push({t:0.9, f:()=>{ scene.remove(fist); explode(ax, az, 11, dmg, pw, mine); [5, 9, 13].forEach((rr, k) => G.timers.push({t:k*0.1, f:()=>{ const r = mesh(G_RING, glowMat('#c2a57e', 0.8), 1, 1, 1, ax, 0.2, az); r.rotation.x = -Math.PI/2; scene.add(r); G.fx.push({mesh:r, life:0.45, max:0.45, kind:'ring', rad:rr}); }})); if (mine) shake(0.7); }});
+      if (mine) toast(S.s + '!', '#ffb020', 1400); break; }
+    case 'prayer': case 'gaia': case 'protect': {
+      const R = S.k === 'gaia' ? 20 : 12, amt = S.k === 'gaia' ? 0.5 : S.k === 'prayer' ? 0.3 : 0;
+      const r = mesh(G_RING, glowMat(S.k === 'protect' ? '#7ec8ff' : '#7dffb0', 0.8), 1, 1, 1, o.x, 0.2, o.z); r.rotation.x = -Math.PI/2; scene.add(r); G.fx.push({mesh:r, life:0.7, max:0.7, kind:'ring', rad:R});
+      for (let k=0;k<3;k++) G.timers.push({t:k*0.15, f:()=>burst(o.x, 1 + k, o.z, S.k === 'protect' ? '#7ec8ff' : '#7dffb0', 14, 1.4)});
+      if (!G.me.dead && Math.hypot(G.me.x-o.x, G.me.z-o.z) < R){
+        if (amt){ G.me.hp = Math.min(maxHp(), G.me.hp + maxHp()*amt); addNum(G.me.x, 3, G.me.z, mine ? '+회복' : '💚 가족이 치유해줬어요', '#4ade80'); }
+        if (S.k === 'protect'){ G.me.shield = Math.max(G.me.shield, 3); addNum(G.me.x, 3.6, G.me.z, mine ? '보호막' : '🛡 가족의 보호막', '#7ec8ff'); }
+      }
+      break; }
+    case 'purify': explode(o.x, o.z, 6, dmg, pw, mine); if (mine){ G.me.hp = Math.min(maxHp(), G.me.hp + maxHp()*0.08); } break;
+    case 'wings': { const ld = Math.min(L, 16), lx = clamp(o.x + dx*ld, -HALF, HALF), lz = clamp(o.z + dz*ld, -HALF, HALF);
+      if (mine){ G.me.leap = {x0:o.x, z0:o.z, x1:lx, z1:lz, t:0, dur:0.9, h:7}; G.me.shield = Math.max(G.me.shield, 1.2); G.me.hp = Math.min(maxHp(), G.me.hp + maxHp()*0.2); }
+      if (ownerMesh) ownerMesh.userData.wings = 1.1;
+      for (let k=0;k<6;k++) G.timers.push({t:k*0.12, f:()=>{ const kk = k/5; burst(o.x + (lx-o.x)*kk, 2 + Math.sin(kk*Math.PI)*6, o.z + (lz-o.z)*kk, '#ffffff', 8, 1); }}); break; }
+    case 'esper': { if (mine){ G.me.esperT = 10; toast('✨ 환수 변신!', '#ff8fc8', 1600); } if (ownerMesh) ownerMesh.userData.esper = 10; burst(o.x, 2, o.z, '#ff8fc8', 40, 2.2); break; }
+    case 'holy': { [4, 9, 14].forEach((rr, k) => G.timers.push({t:k*0.12, f:()=>{ const r = mesh(G_RING, glowMat('#fff3b0', 0.85), 1, 1, 1, o.x, 0.3 + k*0.4, o.z); r.rotation.x = -Math.PI/2; scene.add(r); G.fx.push({mesh:r, life:0.5, max:0.5, kind:'ring', rad:rr}); }}));
+      G.timers.push({t:0.4, f:()=>{ explode(o.x, o.z, 14, dmg, pw, mine); if (mine) shake(0.5); }});
+      if (!G.me.dead && Math.hypot(G.me.x-o.x, G.me.z-o.z) < 14){ G.me.hp = maxHp(); addNum(G.me.x, 3, G.me.z, mine ? '+완전 회복' : '💚 가족이 완전히 치유해줬어요', '#4ade80'); }
+      if (mine) toast(S.s + '!', '#fff3b0', 1400); break; }
     case 'ult': {
       [6, 9.5, 13].forEach((rr, k) => G.timers.push({t:k*0.13, f:()=>slashArc(o.x, o.z, ang + k, rr, Math.PI*2, pw, {life:0.45, spin:k%2 ? -9 : 9, y:0.4 + k*0.5})}));
       for (let k=0;k<6;k++) G.timers.push({t:0.1 + k*0.05, f:()=>slashArc(o.x, o.z, k*1.05, 7, 1.4, pw, {vertical:1, center:Math.PI/3, y:0, life:0.35})});
@@ -6749,7 +6863,7 @@ function readOthers(dt){
       const key = a[0] + ':' + a[1];
       if (o.lastAtk !== null && o.lastAtk !== key){
         const si = clamp(Math.floor(num(a[1])),0,14);
-        castSkill(si, {x:o.x, z:o.z}, {x:num(a[2])/10, z:num(a[3])/10}, pw, false); o.mesh.userData.swing = 1;
+        castSkill(si, {x:o.x, z:o.z}, {x:num(a[2])/10, z:num(a[3])/10}, pw, false, o.mesh, o.rl); o.mesh.userData.swing = 1;
       }
       o.lastAtk = key;
     } else if (o.lastAtk === null) o.lastAtk = '';
@@ -7048,6 +7162,24 @@ function siegeVictory(){
   for (let i=0;i<6;i++) G.timers.push({t:i*0.25, f:()=>burst(SIEGE_CORE[0]+rnd(-6,6), rnd(2,8), SIEGE_CORE[1]+rnd(-6,6), ['#ffd23f','#7ef9ff','#ff6a9a'][i%3], 24, 2)});
 }
 
+/* ================= ROLE FORMS (giant, steel, spirit, wings) ================= */
+function formVisual(h, ud, dt, giant, esper){
+  if (!h) return;
+  const want = giant ? 2.1 : 1; const cur = h.scale.x; if (Math.abs(cur - want) > 0.01) h.scale.setScalar(cur + (want - cur)*Math.min(1, dt*6));
+  if (esper && Math.random() < dt*20) burst(h.position.x + rnd(-1,1), h.position.y + rnd(0.5, 3), h.position.z + rnd(-1,1), Math.random() < 0.5 ? '#ff8fc8' : '#fff3b0', 1, 0.6);
+  if (ud.wings > 0 && Math.random() < dt*30) burst(h.position.x + rnd(-1.6,1.6), h.position.y + 2, h.position.z + rnd(-0.4,0.4), '#ffffff', 1, 0.8);
+  if (ud.steel > 0 && Math.random() < dt*10) burst(h.position.x + rnd(-1,1), h.position.y + rnd(0.5, 2.5), h.position.z + rnd(-1,1), '#cfd8e8', 1, 0.5);
+}
+function roleTick(dt){
+  const me = G.me;
+  ['focusT','giantT','steelT','esperT'].forEach(k => { if (me[k] > 0){ me[k] -= dt; if (me[k] <= 0 && k === 'giantT') toast('거신 강림이 끝났어요', '#aaa3cf', 1200); } });
+  if (G.hero){ const ud = G.hero.userData; ['giant','esper','wings','steel'].forEach(k => { if (ud[k] > 0) ud[k] -= dt; }); formVisual(G.hero, ud, dt, me.giantT > 0, me.esperT > 0); }
+  G.others.forEach(o => { const ud = o.mesh.userData; ['giant','esper','wings','steel'].forEach(k => { if (ud[k] > 0) ud[k] -= dt; }); formVisual(o.mesh, ud, dt, ud.giant > 0, ud.esper > 0); });
+  // spirit form: light orbs fly out on their own
+  if (me.esperT > 0 && !me.dead){ me.esperShot = (me.esperShot || 0) - dt;
+    if (me.esperShot <= 0){ me.esperShot = 0.8; const a = Math.random()*Math.PI*2; spawnProj(EXI('성광'), me.x, me.z, Math.sin(a), Math.cos(a), {dmg: 30*powerMult(0), mine:true, r:0.4, speed:16, life:2.5, homing:true}); } }
+}
+
 /* ================= MAIN LOOP ================= */
 let lastT = performance.now(), hudT = 0, prevHost = false;
 function tick(now){
@@ -7066,6 +7198,7 @@ function tick(now){
   if (G.isHost && G.bwPos && G.seenBw !== G.bw){ if (G.seenBw !== null) bossWave(G.bwPos[0]/10, G.bwPos[1]/10, G.bwPos[2]); G.seenBw = G.bw; }
 
   updatePlayer(dt);
+  roleTick(dt);
   updateMobs(dt, now);
   siegeLocal(dt);
   updateCombat(dt);
@@ -7107,7 +7240,7 @@ function updatePlayer(dt){
   let mvx = 0, mvz = 0;
   if (L > 0.1){ const nx = ix/Math.max(1,L), nz = iz/Math.max(1,L); mvx = nx*cy + nz*syw; mvz = -nx*syw + nz*cy; }
   const sp = buffOn('spd') ? 12.6 : 9;
-  if (me.leap){ const L2 = me.leap; L2.t += dt; const k = Math.min(1, L2.t/L2.dur); me.x = L2.x0 + (L2.x1-L2.x0)*k; me.z = L2.z0 + (L2.z1-L2.z0)*k; me.y = Math.sin(k*Math.PI)*5; me.vy = 0; if (k >= 1){ me.leap = null; me.y = 0; } }
+  if (me.leap){ const L2 = me.leap; L2.t += dt; const k = Math.min(1, L2.t/L2.dur); me.x = L2.x0 + (L2.x1-L2.x0)*k; me.z = L2.z0 + (L2.z1-L2.z0)*k; me.y = Math.sin(k*Math.PI)*(L2.h || 5); me.vy = 0; if (k >= 1){ me.leap = null; me.y = 0; } }
   else if (me.dashT > 0){ me.dashT -= dt; me.x += me.dashDir.x*45*dt; me.z += me.dashDir.z*45*dt; }
   else { me.x += mvx*sp*dt; me.z += mvz*sp*dt; }
   if (!me.leap) pushOut(me, 0.7);
@@ -7137,7 +7270,7 @@ function damageMe(n){
   const me = G.me; if (me.dead) return;
   if (me.shield > 0) n *= 0.25;
   if (buffOn('shield')) n *= 0.5;
-  n *= myRole().def;
+  n *= myRole().def; if (G.me.giantT > 0) n *= 0.5; if (G.me.steelT > 0) n *= 0.15;
   me.hp -= n; me.hurtT = 0; if (n > 0.5){ sfx.hurt(); hurtFlash(); }
   if (me.hp <= 0){ me.hp = 0; me.dead = isSiege() ? respawnWait() : 3; $('#dead').hidden = false;
     if (isSiege()){ const lost = Math.floor(save.gold*0.1); if (lost > 0){ save.gold -= lost; saveTimer = 1; setTimeout(()=>toast(`골드 ${fmt(lost)}개를 잃었어요`, '#ffb020', 1800), 300); } } G.hero.visible = false; burst(me.x, 1, me.z, POWERS[save.power].c, 16, 1); }
@@ -7198,7 +7331,10 @@ function updateCombat(dt){
   // zones
   for (let i=G.zones.length-1;i>=0;i--){
     const z = G.zones[i]; z.life -= dt; z.tick -= dt;
+    if (z.follow){ z.x = G.me.x; z.z = G.me.z; z.mesh.position.set(z.x, 0.06, z.z); }
     z.mesh.material = powerMat(z.pw, 0.25 + 0.15*Math.sin(z.life*8));
+    if (z.petals) for (let k=0;k<3;k++){ const a = Math.random()*Math.PI*2, rr = Math.random()*z.rad; burst(z.x + Math.cos(a)*rr, rnd(0.4, 3.5), z.z + Math.sin(a)*rr, POWERS[z.pw].c, 1, 0.5); }
+    if (z.heal && z.tick <= 0 && !G.me.dead && Math.hypot(G.me.x-z.x, G.me.z-z.z) < z.rad) G.me.hp = Math.min(maxHp(), G.me.hp + maxHp()*z.heal);
     if (z.tick <= 0){ z.tick = 0.4; if (z.mine) mobsNear(z.x, z.z, z.rad).forEach(m => hitMob(m, z.dmg, z.pw)); burst(z.x+rnd(-2,2), 0.3, z.z+rnd(-2,2), POWERS[z.pw].c, 2, 0.5); }
     if (z.life <= 0){ scene.remove(z.mesh); G.zones.splice(i,1); }
   }
@@ -7215,6 +7351,7 @@ function updateCombat(dt){
     else if (f.kind === 'warn'){ const k = 1 - f.life/f.max; const pulse = 0.5 + 0.5*Math.sin(k*k*40);
       m.material.opacity = 0.08 + 0.22*k + 0.1*pulse; const sc = f.rad ? f.rad*(0.25 + 0.75*k) : 20*k + 0.5; m.scale.set(sc, sc, 1); if (f.rad) f.edge.scale.setScalar(f.rad/sc);
       f.edge.material.opacity = 0.5 + 0.5*pulse; if (f.life <= 0){ m.material.dispose(); f.edge.material.dispose(); } }
+    else if (f.kind === 'drop'){ const k = 1 - f.life/f.max; m.position.y = f.y0*(1 - k*k); m.rotation.y += dt*3; }
     else if (f.kind === 'rise'){ const k = 1 - f.life/f.max; m.position.y = 0.2 + k*3; m.scale.set(1.5+k, 1.5+k, 1); }
     else if (f.kind === 'fade' || f.kind === 'line' || f.kind === 'marker'){ }
     if (f.life <= 0){ scene.remove(m); if (f.kind === 'line') m.geometry.dispose(); if (f.kind === 'slash'){ f.geos.forEach(g=>g.dispose()); f.mats.forEach(x=>x.dispose()); } G.fx.splice(i,1); }
@@ -7284,7 +7421,7 @@ function updateHud(force){
   save.slots.forEach((si, i) => {
     const el = document.getElementById('slot'+i); if (!el || si < 0) return;
     const cd = Math.max(0, G.cds[si]);
-    el.querySelector('.cdv').style.height = (cd/SKILLS[si].cd*100) + '%';
+    el.querySelector('.cdv').style.height = (cd/SK(si).cd*100) + '%';
     el.querySelector('.cdt').textContent = cd > 0.05 ? (cd >= 1 ? Math.ceil(cd) : cd.toFixed(1)) : '';
     el.classList.toggle('cool', cd > 0.05);
   });
