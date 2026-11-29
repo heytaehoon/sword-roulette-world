@@ -205,6 +205,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
     <div class="result" id="roulRes"><p class="sub">버튼을 눌러 룰렛을 돌려요!</p></div>
     <button class="big" id="bSpin">돌리기!</button>
     <button class="big" id="bGo" hidden>게임 시작</button>
+    <button class="big" id="bAgain" hidden style="margin-top:8px;background:linear-gradient(180deg,#8a7cff,#5a4ad8);color:#fff;box-shadow:0 5px 0 #2a2080"></button>
   </div>
 </div>
 
@@ -214,7 +215,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
     <div class="phead"><h2 id="shopTitle">스킬 상점</h2><span class="gold" id="shopGold"></span><button class="ghost" id="bShopX">닫기</button></div>
     <div class="pbody">
       <div class="reroll">
-        <div><div style="font-family:var(--display);font-size:20px">룰렛 다시 돌리기</div><div class="help">새 검술을 뽑아요. 열어둔 스킬과 강화는 그대로예요.</div></div>
+        <div><div style="font-family:var(--display);font-size:20px">룰렛 다시 돌리기</div><div class="help">높은 등급이 더 잘 나와요! 하지만 <b>역할도 다시 뽑혀요</b>. 지금 탱커여도 딜러가 될 수 있어요. 열어둔 스킬과 강화는 그대로예요.</div></div>
         <button class="sbtn buy" id="bReroll">5,000 골드</button>
       </div>
       <div class="help">스킬을 골드로 열고 강화해요. 열린 스킬을 <b>끌어서</b> 아래 칸에 놓으면 끼워져요. 칸끼리 끌면 자리가 바뀌고, 칸 밖으로 끌어내면 빠져요.</div>
@@ -318,13 +319,21 @@ const MOBS = [
   /*6*/{n:'그림자 늑대',   m:'wolf',   hp:1300,  r:1.1, sp:6,   dmg:55,  gold:40,   xp:120,  c:'#3c3550'},
   /*7*/{n:'성의 망령',     m:'ghost',  hp:950,   r:1.0, sp:4.5, dmg:50,  gold:35,   xp:100,  c:'#c9a0ff', fly:1},
   /*8*/{n:'미궁의 주인',   m:'dragon', hp:90000, r:4.6, sp:3.4, dmg:100, gold:5000, xp:8000, c:'#7a4cff', boss:1, fly:1},
+  /*9*/{n:'수비 탑',       m:'tower',  hp:1800,  r:1.9, sp:0,   dmg:0,   gold:150,  xp:180,  c:'#8a7f9a', st:1},
+  /*10*/{n:'성의 수정',    m:'crystal',hp:9000,  r:2.6, sp:0,   dmg:0,   gold:1500, xp:1500, c:'#7ef9ff', st:1, core:1},
 ];
 const WORLDS = [
   {n:'어두운 숲', lv:1,  mobs:[0,1], boss:2, ground:'#1d3024', ground2:'#24392b', sky:'#0b1222', fog:'#121c30', fogN:28, fogF:95,  deco:'darkforest', hemi:'#9fb4ff', hemiG:'#0d140c', hi:0.7, si:0.35, wall:'#132018'},
   {n:'등불 거리', lv:8,  mobs:[3,4], boss:5, ground:'#3a3236', ground2:'#463c41', sky:'#1a0f26', fog:'#2a1832', fogN:35, fogF:110, deco:'town',       hemi:'#ffc39a', hemiG:'#201018', hi:0.75, si:0.4, wall:'#2a1a1a'},
   {n:'미궁 성',   lv:16, mobs:[6,7], boss:8, ground:'#5a3e28', ground2:'#4c3421', sky:'#100818', fog:'#1c0f2c', fogN:30, fogF:100, deco:'castle',     hemi:'#d8b8ff', hemiG:'#1a0c10', hi:0.7, si:0.35, wall:'#2a1810'},
+  {n:'성채 공략', lv:1, siege:1, mobs:[0,1], boss:10, ground:'#34402a', ground2:'#3e4a30', sky:'#16203a', fog:'#1e2a44', fogN:45, fogF:130, deco:'siege', hemi:'#c8d8ff', hemiG:'#141810', hi:0.8, si:0.5, wall:'#3a3a44'},
 ];
 const HALF = 58;            // world half size
+const SIEGE_TOWERS = [[-16,4],[16,4],[-10,-22],[10,-22]], SIEGE_CORE = [0,-41], SIEGE_REBUILD = 12;
+const SIEGE_MOBS = [[0,1],[3,4],[6,7]];
+const isSiege = () => !!(WORLDS[G.world] && WORLDS[G.world].siege);
+const siegeTier = l => l < 8 ? 0 : l < 16 ? 1 : 2;
+const siegeArmor = () => 1 + (save.lvl-1)*0.18;   // structures shrug off more damage from stronger heroes, so the siege stays a fight
 const SPAWN_EVERY = 3;      // seconds per mob respawn
 const BOSS_RESPAWN = 30;    // seconds
 
@@ -340,7 +349,13 @@ while (save.slots.length < NSLOT) save.slots.push(-1); save.slots.length = NSLOT
 let saveTimer = 0;
 function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e) {} }
 const xpNeed = l => 40 + l*30 + Math.floor(l*l*2);
-const maxHp = () => 100 + (save.lvl-1)*22;
+const ROLES = [
+  {n:'딜러', e:'⚔️', c:'#ff6a5a', d:'공격력 +30% · 체력 -15%', atk:1.3, hp:0.85, def:1},
+  {n:'탱커', e:'🛡️', c:'#58a8ff', d:'체력 +60% · 받는 피해 -20% · 적이 나를 먼저 노려요 · 공격력 -20%', atk:0.8, hp:1.6, def:0.8},
+  {n:'힐러', e:'💚', c:'#5ff0a0', d:'주변 가족 체력을 계속 채워줘요 · 공격력 -25%', atk:0.75, hp:1, def:1},
+];
+const myRole = () => ROLES[save.role] || ROLES[0];
+const maxHp = () => Math.round((100 + (save.lvl-1)*22) * (save.role >= 0 && save.role <= 2 ? myRole().hp : 1));
 
 /* ================= ROOM (multiplayer) ================= */
 let room = null, roomDead = false, myPeer = null;
@@ -384,7 +399,8 @@ function drawWheel(){
   wctx.beginPath(); wctx.arc(cx,cy,46,0,Math.PI*2); wctx.fillStyle='#1d1934'; wctx.fill(); wctx.lineWidth=8; wctx.stroke();
   wctx.fillStyle='#ffd23f'; wctx.font='40px Jua, sans-serif'; wctx.textAlign='center'; wctx.textBaseline='middle'; wctx.fillText('?',cx,cy+2);
 }
-$('#odds').append(...TIERS.map(t=>{ const s=document.createElement('span'); s.style.color=t.c; s.textContent=`${t.n} ${t.w}%`; return s; }));
+function renderOdds(){ const ws = tierWeights(), tot = ws.reduce((a,b)=>a+b,0); $('#odds').replaceChildren(...TIERS.map((t,i)=>{ const s=document.createElement('span'); s.style.color=t.c; const v = ws[i]/tot*100; s.textContent=`${t.n} ${v >= 10 ? Math.round(v) : v.toFixed(1)}%`; return s; })); }
+setTimeout(renderOdds, 0);
 let audioCtx = null;
 
 /* ================= SOUND: generated music + effects ================= */
@@ -393,6 +409,7 @@ const SONGS = [
   {root:220.0, scale:[0,2,3,7,8],  bpm:84,  wave:'triangle', pad:110, drum:[1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0], seed:11},
   {root:293.7, scale:[0,2,3,7,9],  bpm:104, wave:'sawtooth', pad:146.8, drum:[1,0,0,1, 0,0,1,0, 1,0,1,0, 0,0,1,0], seed:23},
   {root:164.8, scale:[0,1,5,7,8],  bpm:92,  wave:'triangle', pad:82.4, drum:[1,0,0,0, 1,0,0,0, 1,0,0,1, 1,0,1,0], seed:37},
+  {root:196.0, scale:[0,2,3,5,7],  bpm:112, wave:'sawtooth', pad:98, drum:[1,0,1,0, 0,0,1,0, 1,0,1,0, 0,1,1,0], seed:51},
 ];
 function sndInit(){
   try {
@@ -473,10 +490,21 @@ const sfx = {
 function musicLabel(){ const b = $('#bMusic'); if (b) b.textContent = save.music === false ? '🔇 음악 (N)' : '🔊 음악 (N)'; }
 function toggleMusic(){ save.music = save.music === false; persist(); musicLabel(); sndInit(); if (SND.music) SND.music.gain.setTargetAtTime(save.music === false ? 0 : 0.32, SND.ctx.currentTime, 0.1); }
 function beep(f=600, d=0.04, v=0.05){ try { audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)(); const o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.frequency.value=f; o.type='square'; g.gain.value=v; o.connect(g); g.connect(audioCtx.destination); o.start(); g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+d); o.stop(audioCtx.currentTime+d+0.02);} catch(e){} }
-function pickTier(){ let r = Math.random()*totalW; for (const t of TIERS.map((t,i)=>({...t,i}))) { if ((r -= t.w) < 0) return t.i; } return 0; }
+let luckySpin = false;   // re-spins from the shop: better odds for high tiers, but the role is re-rolled too
+function tierWeights(){ const k = Math.min(2, save.startSpins|0); return TIERS.map((t,i) => t.w * (luckySpin ? 1 + 0.6*i : Math.pow(1 - 0.15*k, i))); }
+function pickTier(){
+  const ws = tierWeights(), tot = ws.reduce((a,b)=>a+b,0);
+  let r = Math.random()*tot; for (let i=0;i<ws.length;i++){ if ((r -= ws[i]) < 0) return i; } return 0;
+}
+const START_SPINS = 3;
+// keeping a low tier pays off: more gold and xp forever, and a starting bonus for not re-spinning
+const UNDERDOG = [{g:1.6, x:1.4}, {g:1.35, x:1.25}, {g:1.15, x:1.1}];
+function underdog(){ const t = save.power >= 0 ? POWERS[save.power].t : 9; return UNDERDOG[t] || {g:1, x:1}; }
+const KEEP_BONUS = [1500, 700, 0];
 function spin(){
-  if (spinning) return; spinning = true; $('#bSpin').disabled = true;
+  if (spinning) return; spinning = true; $('#bSpin').disabled = true; $('#bAgain').hidden = true;
   const tier = pickTier();
+  if (!luckySpin && !G.on && (save.startSpins|0) < START_SPINS) save.startSpins = (save.startSpins|0) + 1;
   const s = segs[tier];
   const target = s.a0 + (s.a1-s.a0)*rnd(0.2,0.8);
   // pointer at top = angle -PI/2 in screen space: wheelRot + target = -PI/2 (mod 2PI)
@@ -500,7 +528,30 @@ function finishSpin(tier){
   save.power = pick.i; persist();
   [0,1,2].forEach((k,i)=>setTimeout(()=>beep(700+tier*120+i*160,0.12,0.05), i*110));
   showResult(pick.i);
-  spinning = false; $('#bSpin').hidden = true; $('#bGo').hidden = false;
+  $('#bSpin').hidden = true; $('#bGo').hidden = true;
+  const oldRole = save.role >= 0 ? ROLES[save.role] : null;
+  const fromShop = luckySpin; luckySpin = false;
+  rollRole(() => { spinning = false; $('#bGo').hidden = false; renderOdds();
+    const left = START_SPINS - (save.startSpins|0);
+    const ud = underdog();
+    if (ud.g > 1){ const w = document.createElement('p'); w.className = 'sub'; w.style.color = '#ffd23f'; w.textContent = `🍀 낮은 등급 보너스: 골드 ${ud.g}배 · 경험치 ${ud.x}배 (계속 적용)`; $('#roulRes').append(w); }
+    if (!fromShop && !save.started){ const kb = KEEP_BONUS[(save.startSpins|1)-1] || 0; if (kb){ const w = document.createElement('p'); w.className = 'sub'; w.style.color = '#7ef9ff'; w.textContent = `지금 시작하면 시작 보너스 ${fmt(kb)} 골드!`; $('#roulRes').append(w); } }
+    if (!fromShop && left > 0 && !save.started){ const b = $('#bAgain'); b.hidden = false; b.textContent = `다시 돌리기 (${left}번 남음 · 좋은 게 나올 확률은 줄어요)`; }
+    if (oldRole && oldRole !== myRole()){ const w = document.createElement('p'); w.className = 'sub'; w.style.color = '#ffb020'; w.textContent = `역할이 바뀌었어요! ${oldRole.e} ${oldRole.n} → ${myRole().e} ${myRole().n}`; $('#roulRes').append(w); }
+    else if (oldRole){ const w = document.createElement('p'); w.className = 'sub'; w.textContent = `역할은 그대로 ${myRole().e} ${myRole().n}!`; $('#roulRes').append(w); }
+  });
+}
+function rollRole(done){
+  const box = document.createElement('div'); box.className = 'pname'; box.style.fontSize = '26px'; box.style.marginTop = '6px';
+  const cap = document.createElement('p'); cap.className = 'sub'; cap.textContent = '역할 룰렛...';
+  $('#roulRes').append(cap, box);
+  const final = Math.floor(Math.random()*ROLES.length); let k = 0, n = 14 + final;
+  const step = () => {
+    const r = ROLES[k >= n ? final : k % ROLES.length]; box.textContent = r.e + ' ' + r.n; box.style.color = r.c; beep(500 + (k%3)*120, 0.05, 0.04);
+    if (k >= n){ save.role = final; persist(); cap.textContent = '내 역할'; const d = document.createElement('p'); d.className = 'sub'; d.textContent = ROLES[final].d; $('#roulRes').append(d); beep(900,0.15,0.06); done && done(); return; }
+    k++; setTimeout(step, 60 + k*k*1.2);
+  };
+  step();
 }
 function showResult(pi){
   const p = POWERS[pi], t = TIERS[p.t];
@@ -510,7 +561,8 @@ function showResult(pi){
   $('#roulRes').replaceChildren(badge,nm,d);
 }
 $('#bSpin').onclick = spin;
-$('#bGo').onclick = () => { sndInit(); $('#scrRoul').hidden = true; enterGame(); };
+$('#bAgain').onclick = () => { if (spinning) return; $('#bGo').hidden = true; $('#bAgain').hidden = true; spin(); };
+$('#bGo').onclick = () => { if (!save.started){ const kb = KEEP_BONUS[(save.startSpins|1)-1] || 0; if (kb){ save.gold += kb; setTimeout(()=>toast(`시작 보너스 +${fmt(kb)} 골드!`, '#7ef9ff', 2200), 900); } } save.started = true; persist(); $('#bAgain').hidden = true; sndInit(); $('#scrRoul').hidden = true; enterGame(); };
 
 /* ================= TITLE ================= */
 $('#nameIn').value = save.name || '';
@@ -696,6 +748,23 @@ function makeMob(t){
     body.add(wl, wr); body.userData.wings = [wl, wr];
     body.add(mesh(G_SPHERE, mat('#ffe14d', {basic:1}), s*0.08,s*0.08,s*0.08, -s*0.16, s*0.55, s*1.75), mesh(G_SPHERE, mat('#ffe14d', {basic:1}), s*0.08,s*0.08,s*0.08, s*0.16, s*0.55, s*1.75));
   }
+  if (M.m === 'tower'){
+    const st = mat('#6e6878'), dk = mat('#4a4554');
+    body.add(mesh(G_CYL, dk, s*0.95, s*0.5, s*0.95, 0, s*0.25, 0));
+    body.add(mesh(G_CYL, st, s*0.75, s*3.2, s*0.75, 0, s*1.9, 0));
+    for (let k=0;k<6;k++){ const a = k/6*Math.PI*2; body.add(mesh(G_BOX, dk, s*0.3, s*0.4, s*0.3, Math.cos(a)*s*0.8, s*3.65, Math.sin(a)*s*0.8)); }
+    body.add(mesh(G_CYL, dk, s*0.9, s*0.25, s*0.9, 0, s*3.4, 0));
+    const orb = mesh(G_SPHERE, glowMat('#ff4a6a'), s*0.38, s*0.38, s*0.38, 0, s*4.4, 0); body.add(orb);
+    body.add(mesh(G_SPHERE, glowMat('#ff4a6a', 0.2), s*0.75, s*0.75, s*0.75, 0, s*4.4, 0));
+    body.add(mesh(G_PLANE, mat('#a8203a', {p:{side:THREE.DoubleSide}}), s*0.6, s*0.9, 1, 0, s*2.6, s*0.77));
+    body.userData.orb = orb;
+  } else if (M.m === 'crystal'){
+    body.add(mesh(G_CYL, mat('#4a4554'), s*1.3, s*0.6, s*1.3, 0, s*0.3, 0));
+    body.add(mesh(G_CYL, mat('#5a5566'), s*0.9, s*0.5, s*0.9, 0, s*0.8, 0));
+    const cr = mesh(new THREE.OctahedronGeometry(1, 0), mat(M.c, {p:{emissive:new THREE.Color('#2ad0ff'), emissiveIntensity:0.8, transparent:true, opacity:0.9}}), s*0.8, s*1.4, s*0.8, 0, s*2.5, 0);
+    body.add(cr); body.add(mesh(G_SPHERE, glowMat('#7ef9ff', 0.15), s*1.5, s*1.8, s*1.5, 0, s*2.5, 0));
+    body.userData.orb = cr;
+  }
   if (M.boss && M.m !== 'dragon'){
     const crownY = M.m === 'slime' ? s*1.45 : M.m === 'spider' ? s*1.3 : s*2.5;
     const crown = new THREE.Group(); crown.position.y = crownY;
@@ -785,6 +854,45 @@ function buildWorld(wi){
     }
     // standing lanterns
     for (let i=0;i<24;i++){ const [x,z] = spot(6); SOLIDS.push({x, z, r:0.5}); add(mesh(G_BOX, mat('#2a1a12'), 0.5, 1.6, 0.5, x, 0.8, z), mesh(G_BOX, glowMat('#ffcf7a'), 0.7, 0.7, 0.7, x, 1.9, z), mesh(G_CONE, mat('#2a1a12'), 0.7, 0.5, 0.7, x, 2.5, z)); }
+  } else if (W.deco === 'siege'){
+    // dirt road from camp (south, +z) to the enemy fortress (north, -z)
+    const road = mesh(G_PLANE, mat('#5a4a34'), 12, HALF*2, 1, 0, 0.03, 0); road.rotation.x = -Math.PI/2; add(road);
+    for (let i=0;i<70;i++){ const pt = mesh(G_CIRCLE, mat(W.ground2), 1,1,1, (R()*2-1)*HALF, 0.015, (R()*2-1)*HALF); pt.scale.set(3+R()*5, 3+R()*5, 1); pt.rotation.x = -Math.PI/2; add(pt); }
+    // fortress wall with a gate gap
+    const wallM2 = mat('#5c5866'), capM = mat('#46424f');
+    for (const sgn of [-1,1]){
+      const x0 = 7, x1 = HALF+1, cx = sgn*(x0+x1)/2, w = x1-x0;
+      add(mesh(G_BOX, wallM2, w, 7, 3, cx, 3.5, -30));
+      for (let x=x0+1; x<x1; x+=3) add(mesh(G_BOX, capM, 1.4, 1.2, 3.2, sgn*x, 7.6, -30));
+      SOLIDS.push({x:cx, z:-30, hw:w/2, hd:1.6, ry:0});
+      // gate pillars
+      add(mesh(G_BOX, capM, 2.6, 10, 3.6, sgn*7.3, 5, -30), mesh(G_CONE, mat('#7a2030'), 2.2, 2.4, 2.2, sgn*7.3, 11.2, -30));
+      SOLIDS.push({x:sgn*7.3, z:-30, r:1.6});
+    }
+    add(mesh(G_BOX, capM, 17, 1.2, 3.6, 0, 10.4, -30));
+    // keep behind the crystal
+    add(mesh(G_BOX, mat('#4e4a58'), 26, 16, 10, 0, 8, -53), mesh(G_CONE, mat('#6a1f2a'), 15, 8, 6, 0, 20, -53));
+    for (const sgn of [-1,1]) add(mesh(G_CYL, mat('#5c5866'), 3, 22, 3, sgn*14, 11, -50), mesh(G_CONE, mat('#6a1f2a'), 3.6, 6, 3.6, sgn*14, 25, -50));
+    SOLIDS.push({x:0, z:-53, hw:13, hd:5, ry:0}, {x:-14, z:-50, r:3.1}, {x:14, z:-50, r:3.1});
+    // banners on the wall
+    for (const x of [-30,-18,18,30]) add(mesh(G_PLANE, mat('#a8203a', {p:{side:THREE.DoubleSide}}), 2.2, 4, 1, x, 4.5, -28.3));
+    // braziers inside the fortress
+    for (const [x,z] of [[-9,-40],[9,-40],[-9,-46],[9,-46]]){ add(mesh(G_CYL, mat('#2a2630'), 0.5, 2, 0.5, x, 1, z), mesh(G_SPHERE, glowMat('#ff8a2a'), 0.6, 0.8, 0.6, x, 2.4, z), mesh(G_SPHERE, glowMat('#ff8a2a', 0.18), 1.6, 1.8, 1.6, x, 2.4, z)); SOLIDS.push({x, z, r:0.6}); }
+    // our camp in the south: tents + glowing flag
+    const tentC = ['#2f5a8a','#3a6a9a','#294f78'];
+    for (const [x,z,ry] of [[-10,50,0.4],[10,50,-0.4],[-15,43,0.9],[15,43,-0.9]]){
+      const t = mesh(new THREE.ConeGeometry(1,1,4), mat(tentC[Math.abs(x)%3]), 3.2, 3.4, 3.2, x, 1.7, z); t.rotation.y = Math.PI/4 + ry; add(t); SOLIDS.push({x, z, r:2.4}); }
+    add(mesh(G_CYL, mat('#c8b080'), 0.15, 7, 0.15, 0, 3.5, 52), mesh(G_PLANE, glowMat('#58d3ff'), 2.4, 1.5, 1, 1.25, 6.2, 52));
+    const camp = mesh(G_RING, glowMat('#58d3ff', 0.6), 4, 4, 1, 0, 0.06, 48); camp.rotation.x = -Math.PI/2; add(camp);
+    // side trees and rocks (keep the road clear)
+    for (let i=0;i<70;i++){
+      let x = (R()*2-1)*HALF, z = (R()*2-1)*HALF; if (Math.abs(x) < 16) x += x<0 ? -16 : 16; if (z < -26 && Math.abs(x) < 30) continue; if (z > 38 && Math.abs(x) < 22) continue;
+      const sc = 0.8 + R()*0.7, d = new THREE.Group(); d.position.set(x,0,z);
+      d.add(mesh(G_CYL, mat('#3a2a1c'), 0.4*sc, 5*sc, 0.4*sc, 0, 2.5*sc, 0));
+      d.add(mesh(G_SPHERE, mat('#2c4a2a'), 2.2*sc, 2.0*sc, 2.2*sc, 0, 5.4*sc, 0), mesh(G_SPHERE, mat('#365a32'), 1.6*sc, 1.5*sc, 1.6*sc, 0.6*sc, 6.6*sc, 0.3*sc));
+      add(d); SOLIDS.push({x, z, r:0.55*sc+0.2});
+    }
+    for (let i=0;i<20;i++){ let x = (R()*2-1)*HALF, z = (R()*2-1)*HALF; if (Math.abs(x) < 9) continue; if (z < -26 && Math.abs(x) < 30) continue; const sc = 0.6 + R()*1.0; const rk = mesh(new THREE.DodecahedronGeometry(1, 0), mat('#4a4c52'), sc*1.2, sc*0.8, sc, x, sc*0.3, z); rk.rotation.set(R(), R()*6, R()); add(rk); SOLIDS.push({x, z, r:sc*0.95}); }
   } else {
     // castle: wooden floor boards, pillars, paper doors, floating platforms
     for (let i=-HALF;i<=HALF;i+=3) add(mesh(G_BOX, mat(((i/3)|0)%2 ? W.ground : W.ground2), 3, 0.05, HALF*2, i, 0.02, 0));
@@ -808,7 +916,7 @@ function buildWorld(wi){
     }
     for (let i=0;i<40;i++) add(mesh(G_SPHERE, glowMat(R()<0.5 ? '#c77dff' : '#ff9ad5'), 0.2,0.2,0.2, (R()*2-1)*HALF, 2+R()*20, (R()*2-1)*HALF));
   }
-  const pad = mesh(G_CIRCLE, mat('#ffffff', {basic:1, p:{transparent:true, opacity:0.14}}), 5, 5, 1, 0, 0.06, 0); pad.rotation.x = -Math.PI/2; add(pad);
+  if (!W.siege){ const pad = mesh(G_CIRCLE, mat('#ffffff', {basic:1, p:{transparent:true, opacity:0.14}}), 5, 5, 1, 0, 0.06, 0); pad.rotation.x = -Math.PI/2; add(pad); }
   worldGroup.children.forEach(o => { if (o.position.y < 10) shad(o); });
 }
 
@@ -827,6 +935,7 @@ const keys = new Set();
 let mouse = {x:innerWidth/2, y:innerHeight/2, down:false, rdown:false, lastX:0};
 
 function enterGame(){
+  if (!(save.role >= 0 && save.role <= 2)){ save.role = Math.floor(Math.random()*ROLES.length); persist(); setTimeout(()=>toast(`🎲 역할 룰렛: ${myRole().e} ${myRole().n}! (${myRole().d})`, myRole().c, 4200), 600); }
   $('#hud').hidden = false; G.on = true; $('#hud').style.setProperty('--pc', POWERS[save.power].c);
   if (save.lvl < WORLDS[G.world].lv) G.world = 0;
   switchWorld(G.world, true);
@@ -845,7 +954,8 @@ function switchWorld(wi, first){
   G.proj=[]; G.fx=[]; G.zones=[]; G.rings=[]; G.coins=[]; G.timers=[];
   G.d = {}; G.slowMap.clear(); G.isHost = false; G.seenBw = null; G.lastHostKey = null;
   G.spawnT = 0; G.bossT = 6; G.bw = 0; G.bwTimer = 5; G.waveT = WAVE_EVERY; G.waveN = 0; G.waveSeen = null;
-  G.me.x = rnd(-3,3); G.me.z = rnd(-3,3); G.me.hp = maxHp(); G.me.dead = 0;
+  G.siegeWin = 0;
+  spawnPoint(); G.me.hp = maxHp(); G.me.dead = 0; $('#dead').hidden = true; if (G.hero) G.hero.visible = true;
   buildWorld(wi);
   $('#hWorld').textContent = WORLDS[wi].n;
   if (!first) toast(WORLDS[wi].n + '에 왔어요!', '#ffffff', 1800);
@@ -1036,7 +1146,7 @@ $('#bResetNo').onclick = () => { $('#pReset').hidden = true; };
 $('#bResetYes').onclick = () => {
   if ((save.resets|0) >= MAX_RESETS) return;
   const keepName = save.name, keepAim = save.autoAim, used = (save.resets|0) + 1;
-  Object.assign(save, {resets:used, name:keepName, power:-1, lvl:1, xp:0, gold:0, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
+  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, lvl:1, xp:0, gold:0, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
   persist();
   $('#pReset').hidden = true; G.on = false; $('#hud').hidden = true; $('#dead').hidden = true;
   G.mobs.forEach(m=>scene.remove(m.mesh)); G.mobs.clear();
@@ -1047,7 +1157,7 @@ $('#bResetYes').onclick = () => {
   $('#bSpin').hidden = false; $('#bSpin').disabled = false; $('#bGo').hidden = true;
   $('#roulRes').replaceChildren(Object.assign(document.createElement('p'),{className:'sub',textContent:'처음부터 시작! 룰렛을 돌려요!'}));
   resetLabel();
-  $('#scrRoul').hidden = false; drawWheel();
+  $("#scrRoul").hidden = false; drawWheel(); renderOdds();
 };
 $('#bShop').onclick = () => togglePanel('#pShop');
 $('#bWorld').onclick = () => togglePanel('#pWorld');
@@ -1093,15 +1203,15 @@ function renderShop(){
 }
 $('#bReroll').onclick = () => {
   if (save.gold < REROLL_COST) return;
-  save.gold -= REROLL_COST; save.power = -1; persist();
+  save.gold -= REROLL_COST; save.power = -1; persist(); luckySpin = true; renderOdds();
   $('#pShop').hidden = true; G.on = false; $('#hud').hidden = true;
   $('#bSpin').hidden = false; $('#bSpin').disabled = false; $('#bGo').hidden = true;
-  $('#roulRes').replaceChildren(Object.assign(document.createElement('p'),{className:'sub',textContent:'새 검술을 뽑아요!'}));
-  $('#scrRoul').hidden = false; drawWheel();
+  $('#roulRes').replaceChildren(Object.assign(document.createElement('p'),{className:'sub',textContent:'행운의 룰렛! 높은 등급이 더 잘 나와요. 역할도 다시 뽑혀요!'}));
+  $("#scrRoul").hidden = false; drawWheel(); renderOdds();
 };
 function renderWorlds(){
-  const counts = [0,0,0];
-  allPeers().forEach(p => { const pr = p.presence || {}; if (pr.on === 1 && !p.sameTab){ const w = num(pr.w,-1); if (w>=0 && w<3) counts[w]++; } });
+  const counts = WORLDS.map(()=>0);
+  allPeers().forEach(p => { const pr = p.presence || {}; if (pr.on === 1 && !p.sameTab){ const w = num(pr.w,-1); if (w>=0 && w<WORLDS.length) counts[w]++; } });
   counts[G.world] += 1;
   const list = $('#worldList'); list.replaceChildren();
   WORLDS.forEach((W, i) => {
@@ -1110,7 +1220,8 @@ function renderWorlds(){
     const info = document.createElement('div');
     const t = document.createElement('div'); t.className='t'; t.textContent = `${i+1}. ${W.n}`;
     const d = document.createElement('div'); d.className='d';
-    d.textContent = `레벨 ${W.lv}부터 · 몹: ${W.mobs.map(m=>MOBS[m].n).join(', ')} · 보스: ${MOBS[W.boss].n} · 지금 ${counts[i]}명`;
+    d.textContent = W.siege ? `🎯 목표 모드 · 수비 탑 4개를 부수고 성의 수정을 깨면 승리 · 지금 ${counts[i]}명`
+      : `레벨 ${W.lv}부터 · 몹: ${W.mobs.map(m=>MOBS[m].n).join(', ')} · 보스: ${MOBS[W.boss].n} · 지금 ${counts[i]}명`;
     info.append(t,d);
     const b = document.createElement('button'); b.className = 'sbtn buy';
     if (i === G.world){ b.textContent = '여기 있어요'; b.disabled = true; }
@@ -1153,7 +1264,7 @@ const BUFFS = [
 const BUFF_TIME = 30;
 const buffOn = k => G.buff && G.buff.k === k && G.buff.t > 0;
 function giveBuff(){ const b = BUFFS[Math.floor(Math.random()*BUFFS.length)]; G.buff = {k:b.k, n:b.n, t:BUFF_TIME}; setTimeout(()=>toast('랜덤 버프! ' + b.n + ' (30초)', '#58d3ff', 2200), 1900); }
-function powerMult(si, lv){ return (buffOn('atk') ? 1.5 : 1) * TIERS[POWERS[save.power].t].m * (1 + 0.08*(save.lvl-1)) * (1 + 0.22*((lv||save.skills[si])-1)); }
+function powerMult(si, lv){ return (buffOn('atk') ? 1.5 : 1) * (save.role >= 0 ? myRole().atk : 1) * TIERS[POWERS[save.power].t].m * (1 + 0.08*(save.lvl-1)) * (1 + 0.22*((lv||save.skills[si])-1)); }
 function mobAlive(m){ return !m.gone && displayHp(m) > 0; }
 function sumD(id){
   let s = G.d[id] || 0;
@@ -1165,6 +1276,7 @@ function displayHp(m){ return Math.min(m.hp, MOBS[m.t].hp - sumD(m.id)); }
 function hitMob(m, dmg, pw, x, y, z){
   if (!mobAlive(m)) return;
   dmg = Math.round(dmg * rnd(0.9, 1.1));
+  if (MOBS[m.t].st) dmg = Math.max(1, Math.round(dmg / siegeArmor()));
   const P = POWERS[pw];
   if (P.tr === 'burn') dmg = Math.round(dmg*1.12);
   G.d[m.id] = (G.d[m.id]||0) + dmg; sfx.hit();
@@ -1381,7 +1493,7 @@ function castSkill(si, o, aim, pw, mine, ownerMesh){
 /* ================= REWARDS ================= */
 function reward(t, x, z){
   const M = MOBS[t];
-  const gold = Math.round(M.gold * rnd(0.85, 1.15) * (buffOn('gold') ? 2 : 1));
+  const gold = Math.round(M.gold * rnd(0.85, 1.15) * (buffOn('gold') ? 2 : 1) * underdog().g);
   save.gold += gold; addXp(M.xp);
   const n = M.boss ? 25 : 3;
   for (let i=0;i<n;i++){
@@ -1393,7 +1505,7 @@ function reward(t, x, z){
   saveTimer = 1;
 }
 function addXp(n){
-  save.xp += n;
+  save.xp += Math.round(n * underdog().x);
   let up = false;
   while (save.xp >= xpNeed(save.lvl)){ save.xp -= xpNeed(save.lvl); save.lvl++; up = true; }
   if (up){ G.me.hp = maxHp(); giveBuff(); toast(`레벨 업! Lv ${save.lvl}`, '#58d3ff', 1800); sfx.levelup();
@@ -1470,12 +1582,13 @@ function removeMob(id, natural){
   const M = MOBS[m.t];
   if (natural && (G.d[id]||0) > 0 && m.lastHp <= M.hp*0.3){ reward(m.t, m.x, m.z); }
   if (!m.gone && natural && m.lastHp <= M.hp*0.3) burst(m.x, M.r, m.z, M.c, 10, 1);
+  if (M.core && natural && m.lastHp <= M.hp*0.3) siegeVictory(m.x, m.z);
   scene.remove(m.mesh); G.mobs.delete(id); delete G.d[id]; G.slowMap.delete(id);
 }
 function playersInWorld(){
   const list = [];
-  if (!G.me.dead) list.push({x:G.me.x, z:G.me.z});
-  G.others.forEach(o => { if (o.pr.dead !== 1) list.push({x:o.x, z:o.z, pr:o.pr}); });
+  if (!G.me.dead) list.push({x:G.me.x, z:G.me.z, tank:save.role === 1});
+  G.others.forEach(o => { if (o.pr.dead !== 1) list.push({x:o.x, z:o.z, pr:o.pr, tank:o.pr.rl === 1}); });
   return list;
 }
 function hostSim(dt){
@@ -1487,20 +1600,30 @@ function hostSim(dt){
   // hp + death
   G.mobs.forEach(m => {
     const hp = displayHp(m); m.hp = Math.max(0, Math.min(m.hp, hp));
-    if (m.hp <= 0){ if (MOBS[m.t].boss) G.bossT = BOSS_RESPAWN; m.lastHp = 0; removeMob(m.id, true); }
+    if (m.hp <= 0){ if (MOBS[m.t].boss) G.bossT = BOSS_RESPAWN; if (MOBS[m.t].core) G.siegeWin = SIEGE_REBUILD; m.lastHp = 0; removeMob(m.id, true); }
   });
+  if (W.siege){
+    let st = 0; G.mobs.forEach(m => { if (MOBS[m.t].st) st++; });
+    if (G.siegeWin > 0){ G.siegeWin -= dt; if (st) G.mobs.forEach(m => { if (MOBS[m.t].st) removeMob(m.id, false); }); }
+    else if (!st){
+      SIEGE_TOWERS.forEach(([x,z]) => addMob(newMobId(), 9, x, z, MOBS[9].hp));
+      addMob(newMobId(), 10, SIEGE_CORE[0], SIEGE_CORE[1], MOBS[10].hp);
+    }
+  }
   // spawn
-  let normal = 0, boss = null; G.mobs.forEach(m => { if (MOBS[m.t].boss) boss = m; else normal++; });
-  const cap = Math.min(22, 12 + 3*G.others.size);
+  let normal = 0, boss = null; G.mobs.forEach(m => { if (MOBS[m.t].boss) boss = m; else if (!MOBS[m.t].st) normal++; });
+  const cap = W.siege ? Math.min(18, 10 + 2*G.others.size) : Math.min(22, 12 + 3*G.others.size);
   G.spawnT -= dt;
   if (normal < cap && G.spawnT <= 0){
     G.spawnT = normal < 6 ? 0.4 : SPAWN_EVERY;
     let x, z, tries = 0;
-    do { x = rnd(-HALF+3, HALF-3); z = rnd(-HALF+3, HALF-3); tries++; } while (tries < 20 && players.some(p => Math.hypot(p.x-x,p.z-z) < 14));
-    const t = W.mobs[Math.random() < 0.6 ? 0 : 1];
+    if (W.siege){ x = rnd(-6, 6); z = rnd(-38, -32); }
+    else do { x = rnd(-HALF+3, HALF-3); z = rnd(-HALF+3, HALF-3); tries++; } while (tries < 20 && players.some(p => Math.hypot(p.x-x,p.z-z) < 14));
+    const pool = W.siege ? SIEGE_MOBS[siegeTier(save.lvl)] : W.mobs;
+    const t = pool[Math.random() < 0.6 ? 0 : 1];
     addMob(newMobId(), t, x, z, MOBS[t].hp);
   }
-  G.waveT -= dt;
+  if (!W.siege) G.waveT -= dt;
   if (G.waveT <= 0){
     G.waveT = WAVE_EVERY;
     if (players.length){
@@ -1514,7 +1637,8 @@ function hostSim(dt){
       waveToast(G.waveN);
     }
   }
-  if (!boss){
+  if (W.siege){}
+  else if (!boss){
     G.bossT -= dt;
     if (G.bossT <= 0){ const t = W.boss; const a = Math.random()*Math.PI*2; addMob(newMobId(), t, Math.cos(a)*32, Math.sin(a)*32, MOBS[t].hp); toast(MOBS[t].n + ' 등장!', '#ff4d6d', 2200); sfx.gong(); }
   } else {
@@ -1527,12 +1651,15 @@ function hostSim(dt){
   // move
   G.mobs.forEach(m => {
     const M = MOBS[m.t];
+    if (M.st) return;
     let sp = M.sp * (slowSet.has(m.id) ? 0.4 : 1);
-    let target = null, td = M.boss ? 26 : m.hunt ? 999 : 15;
+    let target = null, td = M.boss ? 26 : m.hunt ? 999 : W.siege ? 17 : 15;
     if (m.hunt) sp *= 1.25;
-    for (const p of players){ const d = Math.hypot(p.x-m.x, p.z-m.z); if (d < td){ td = d; target = p; } }
+    let best = td;
+    for (const p of players){ const d = Math.hypot(p.x-m.x, p.z-m.z), e = p.tank ? d*0.55 : d; if (e < best){ best = e; td = d; target = p; } }
     let mx = 0, mz = 0;
     if (target){ if (td > M.r + 0.6){ mx = (target.x-m.x)/td; mz = (target.z-m.z)/td; } }
+    else if (W.siege){ const lx = clamp(-m.x*0.08, -0.7, 0.7), L = Math.hypot(lx, 1); mx = lx/L; mz = 1/L; sp *= 0.7; if (m.z > 44){ mx = 0; mz = 0; } }
     else { m.wt -= dt; if (m.wt <= 0){ m.wt = rnd(1.5,4); m.dir = Math.random()*Math.PI*2; m.idle = Math.random() < 0.35; } if (!m.idle){ mx = Math.cos(m.dir); mz = Math.sin(m.dir); sp *= 0.45; } }
     m.x = clamp(m.x + mx*sp*dt, -HALF, HALF); m.z = clamp(m.z + mz*sp*dt, -HALF, HALF);
     if (!M.fly) pushOut(m, M.r*0.8);
@@ -1599,15 +1726,86 @@ function sendPresence(force){
     for (const k in G.d){ if (live.has(k) && n < 30){ d[k] = Math.round(G.d[k]); n++; } }
     const sl = []; G.slowMap.forEach((t,id) => { if (t > now && sl.length < 25) sl.push(id); });
     Object.assign(pr, {n:save.name, w:G.world, js:G.js, x:Math.round(G.me.x*10), z:Math.round(G.me.z*10), y:Math.round(G.me.y*10), r:Math.round(G.me.ry*100),
-      p:save.power, l:save.lvl, hp:Math.round(G.me.hp/maxHp()*100), dead:G.me.dead>0?1:0, a:G.lastAtk, d, sl});
+      p:save.power, rl:save.role, l:save.lvl, hp:Math.round(G.me.hp/maxHp()*100), dead:G.me.dead>0?1:0, a:G.lastAtk, d, sl});
     if (G.isHost){
-      pr.m = [...G.mobs.values()].slice(0,30).map(m => m.hunt ? [m.id, m.t, Math.round(m.x*10), Math.round(m.z*10), Math.ceil(m.hp), 1] : [m.id, m.t, Math.round(m.x*10), Math.round(m.z*10), Math.ceil(m.hp)]);
+      pr.m = [...G.mobs.values()].sort((a,b) => (MOBS[b.t].st?1:0) - (MOBS[a.t].st?1:0)).slice(0,30).map(m => m.hunt ? [m.id, m.t, Math.round(m.x*10), Math.round(m.z*10), Math.ceil(m.hp), 1] : [m.id, m.t, Math.round(m.x*10), Math.round(m.z*10), Math.ceil(m.hp)]);
       pr.wv = [G.waveN, Math.ceil(G.waveT)];
       pr.bt = Math.ceil(G.bossT);
       pr.bw = G.bwPos ? [G.bw, ...G.bwPos] : null;
     } else { pr.m = null; pr.bt = null; pr.bw = null; pr.wv = null; }
   }
   room.presence(pr).catch(()=>{});
+}
+
+/* ================= SIEGE (objective mode) ================= */
+function spawnPoint(){ if (isSiege()){ G.me.x = rnd(-3,3); G.me.z = rnd(46,49); } else { G.me.x = rnd(-3,3); G.me.z = rnd(-3,3); } }
+function respawnWait(){ return clamp(5 + Math.floor((performance.now() - G.enterT)/60000)*2, 5, 15); }
+function siegeObjective(){
+  const outer = [], gate = []; let core = null;
+  G.mobs.forEach(m => { if (!mobAlive(m) || !MOBS[m.t].st) return; if (MOBS[m.t].core) core = m; else (m.z > -10 ? outer : gate).push(m); });
+  const near = arr => arr.reduce((b,m) => !b || Math.hypot(m.x-G.me.x,m.z-G.me.z) < Math.hypot(b.x-G.me.x,b.z-G.me.z) ? m : b, null);
+  if (outer.length) return {m:near(outer), label:'바깥 수비 탑 부수기', left:outer.length};
+  if (gate.length) return {m:near(gate), label:'성문 수비 탑 부수기', left:gate.length};
+  if (core) return {m:core, label:'성의 수정을 깨라!', left:1};
+  return {m:null};
+}
+let objArrow = null, objBeacon = null;
+function siegeMarkers(){
+  if (objArrow) return;
+  objArrow = new THREE.Group(); const cone = mesh(G_CONE, glowMat('#ffd23f'), 0.55, 1.3, 0.55, 0, 0, 0); cone.rotation.x = Math.PI/2; objArrow.add(cone);
+  objArrow.add(mesh(G_CONE, glowMat('#ffd23f', 0.25), 0.9, 1.8, 0.9, 0, 0, -0.1)).rotation.x = Math.PI/2;
+  objBeacon = new THREE.Group();
+  objBeacon.add(mesh(G_CYL, glowMat('#ffd23f', 0.18), 1.2, 60, 1.2, 0, 30, 0), mesh(G_CYL, glowMat('#fff6c0', 0.35), 0.35, 60, 0.35, 0, 30, 0));
+  const ring = mesh(G_RING, glowMat('#ffd23f', 0.7), 4, 4, 1, 0, 0.1, 0); ring.rotation.x = -Math.PI/2; objBeacon.add(ring); objBeacon.userData.ring = ring;
+  scene.add(objArrow, objBeacon);
+}
+function siegeLocal(dt){
+  siegeMarkers();
+  const on = isSiege() && G.on;
+  const o = on ? siegeObjective() : {m:null};
+  objArrow.visible = objBeacon.visible = !!o.m && !G.me.dead;
+  if (o.m){
+    const dx = o.m.x - G.me.x, dz = o.m.z - G.me.z, L = Math.hypot(dx, dz) || 1;
+    objArrow.position.set(G.me.x + dx/L*3.2, G.me.y + 0.5 + Math.sin(performance.now()/180)*0.12, G.me.z + dz/L*3.2);
+    objArrow.rotation.y = Math.atan2(dx, dz);
+    objArrow.visible = objArrow.visible && L > 6;
+    objBeacon.position.set(o.m.x, 0, o.m.z); objBeacon.userData.ring.scale.setScalar(MOBS[o.m.t].r*1.6 + Math.sin(performance.now()/250)*0.3);
+  }
+  if (!on) return;
+  // towers and the crystal shoot at me: each shot is telegraphed with a red circle first
+  G.mobs.forEach(m => {
+    const M = MOBS[m.t]; if (!M.st || !mobAlive(m)) return;
+    const orb = m.mesh.userData.body.userData.orb; if (orb){ orb.rotation.y += dt*(M.core ? 1.2 : 2); }
+    if (G.me.dead) return;
+    const range = M.core ? 15 : 17, d = Math.hypot(m.x-G.me.x, m.z-G.me.z);
+    if (d > range){ m.atkT = Math.max(m.atkT||0, 0.6); return; }
+    m.atkT = (m.atkT ?? 0.8) - dt;
+    if (m.atkT <= 0){ m.atkT = M.core ? 3.0 : 2.4; towerShot(m); }
+  });
+}
+function towerShot(m){
+  const M = MOBS[m.t], R = M.core ? 3.3 : 2.5, wind = 0.95;
+  const x = G.me.x + (G.me.x - (G.me.px ?? G.me.x))*0, z = G.me.z;
+  const zone = mesh(G_CIRCLE, new THREE.MeshBasicMaterial({color:'#ff2040', transparent:true, opacity:0, depthWrite:false}), 1, 1, 1, x, 0.07, z); zone.rotation.x = -Math.PI/2; scene.add(zone);
+  const edge = mesh(G_RING, new THREE.MeshBasicMaterial({color:'#ff6080', transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false}), 1, 1, 1, 0, 0, 0.01); zone.add(edge);
+  G.fx.push({mesh:zone, life:wind, max:wind, kind:'warn', edge, rad:R});
+  const top = M.core ? M.r*2.5 : M.r*4.4;
+  G.timers.push({t:wind, f:()=>{
+    // bolt from the orb down to the spot
+    const dx = x - m.x, dz = z - m.z, dy = -top, L = Math.hypot(dx, dy, dz);
+    const bolt = mesh(G_CYL, glowMat(M.core ? '#7ef9ff' : '#ff4a6a', 0.85), 0.25, L, 0.25, (m.x+x)/2, top/2, (m.z+z)/2);
+    bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(dx/L, dy/L, dz/L)); scene.add(bolt);
+    G.fx.push({mesh:bolt, life:0.18, max:0.18, kind:'fade'});
+    burst(x, 0.5, z, M.core ? '#7ef9ff' : '#ff4a6a', 14, 1.2);
+    if (!G.me.dead && Math.hypot(G.me.x-x, G.me.z-z) < R + 0.5){ damageMe(maxHp() * (M.core ? 0.2 : 0.14)); shake(0.25); }
+  }});
+}
+function siegeVictory(){
+  if (!isSiege()) return;
+  const bonus = 400 * (siegeTier(save.lvl) + 1);
+  save.gold += bonus; saveTimer = 1;
+  sfx.levelup(); shake(0.6); const vt = () => toast(`🏆 성채 함락! 보너스 ${fmt(bonus)} 골드 · ${SIEGE_REBUILD}초 뒤 새 성채`, '#ffd23f', 4000); vt(); setTimeout(vt, 1900);
+  for (let i=0;i<6;i++) G.timers.push({t:i*0.25, f:()=>burst(SIEGE_CORE[0]+rnd(-6,6), rnd(2,8), SIEGE_CORE[1]+rnd(-6,6), ['#ffd23f','#7ef9ff','#ff6a9a'][i%3], 24, 2)});
 }
 
 /* ================= MAIN LOOP ================= */
@@ -1629,6 +1827,7 @@ function tick(now){
 
   updatePlayer(dt);
   updateMobs(dt, now);
+  siegeLocal(dt);
   updateCombat(dt);
   updateCamera(dt);
   sun.position.set(G.me.x + 25, 60, G.me.z + 18); sun.target.position.set(G.me.x, 0, G.me.z);
@@ -1643,10 +1842,15 @@ function updatePlayer(dt){
   for (let i=0;i<15;i++) if (G.cds[i] > 0) G.cds[i] -= dt;
   if (me.shield > 0) me.shield -= dt;
   me.hurtT = (me.hurtT||0) + dt; if (!me.dead && me.hp < maxHp()) me.hp = Math.min(maxHp(), me.hp + maxHp()*(me.hurtT > 4 ? 0.08 : 0.02)*dt);
+  if (!me.dead && me.hp < maxHp()){
+    let heal = save.role === 2 ? 0.025 : 0;
+    G.others.forEach(o => { if (o.pr.rl === 2 && o.pr.dead !== 1 && Math.hypot(o.x-me.x, o.z-me.z) < 10) heal += 0.05; });
+    if (heal) me.hp = Math.min(maxHp(), me.hp + maxHp()*heal*dt);
+  }
   if (G.buff && G.buff.t > 0){ G.buff.t -= dt; if (buffOn('regen') && !me.dead) me.hp = Math.min(maxHp(), me.hp + maxHp()*0.04*dt); }
   if (me.dead > 0){
-    me.dead -= dt; $('#deadT').textContent = Math.ceil(me.dead) + '초 뒤 다시 일어나요';
-    if (me.dead <= 0){ me.dead = 0; me.x = rnd(-3,3); me.z = rnd(-3,3); me.hp = maxHp(); $('#dead').hidden = true; G.hero.visible = true; }
+    me.dead -= dt; $('#deadT').textContent = Math.ceil(me.dead) + (isSiege() ? '초 뒤 우리 진지에서 다시 일어나요' : '초 뒤 다시 일어나요');
+    if (me.dead <= 0){ me.dead = 0; spawnPoint(); me.hp = maxHp(); $('#dead').hidden = true; G.hero.visible = true; }
     return;
   }
   // movement relative to camera yaw
@@ -1691,8 +1895,10 @@ function damageMe(n){
   const me = G.me; if (me.dead) return;
   if (me.shield > 0) n *= 0.25;
   if (buffOn('shield')) n *= 0.5;
+  n *= myRole().def;
   me.hp -= n; me.hurtT = 0; if (n > 0.5){ sfx.hurt(); hurtFlash(); }
-  if (me.hp <= 0){ me.hp = 0; me.dead = 3; $('#dead').hidden = false; G.hero.visible = false; burst(me.x, 1, me.z, POWERS[save.power].c, 16, 1); }
+  if (me.hp <= 0){ me.hp = 0; me.dead = isSiege() ? respawnWait() : 3; $('#dead').hidden = false;
+    if (isSiege()){ const lost = Math.floor(save.gold*0.1); if (lost > 0){ save.gold -= lost; saveTimer = 1; setTimeout(()=>toast(`골드 ${fmt(lost)}개를 잃었어요`, '#ffb020', 1800), 300); } } G.hero.visible = false; burst(me.x, 1, me.z, POWERS[save.power].c, 16, 1); }
 }
 function updateMobs(dt, now){
   const me = G.me;
@@ -1765,7 +1971,7 @@ function updateCombat(dt){
     else if (f.kind === 'slash'){ const k = 1 - f.life/f.max; m.scale.setScalar(0.75 + 0.4*k); f.mats[0].opacity = 0.9*(1-k*k); f.mats[1].opacity = 0.95*(1-k*k); if (f.spin) m.rotation.y += f.spin*dt; }
     else if (f.kind === 'arc'){ const k = 1 - f.life/f.max; m.position.set(f.x0+(f.x1-f.x0)*k, 1.2 + Math.sin(k*Math.PI)*5, f.z0+(f.z1-f.z0)*k); }
     else if (f.kind === 'warn'){ const k = 1 - f.life/f.max; const pulse = 0.5 + 0.5*Math.sin(k*k*40);
-      m.material.opacity = 0.08 + 0.22*k + 0.1*pulse; m.scale.set(20*k + 0.5, 20*k + 0.5, 1);
+      m.material.opacity = 0.08 + 0.22*k + 0.1*pulse; const sc = f.rad ? f.rad*(0.25 + 0.75*k) : 20*k + 0.5; m.scale.set(sc, sc, 1); if (f.rad) f.edge.scale.setScalar(f.rad/sc);
       f.edge.material.opacity = 0.5 + 0.5*pulse; if (f.life <= 0){ m.material.dispose(); f.edge.material.dispose(); } }
     else if (f.kind === 'rise'){ const k = 1 - f.life/f.max; m.position.y = 0.2 + k*3; m.scale.set(1.5+k, 1.5+k, 1); }
     else if (f.kind === 'fade' || f.kind === 'line' || f.kind === 'marker'){ }
@@ -1813,7 +2019,7 @@ function updateHud(force){
   $('#hName').textContent = save.name;
   $('#hLv').textContent = 'Lv ' + save.lvl;
   const tb = $('#hTier'); tb.textContent = t.n; tb.style.background = t.c;
-  $('#hPower').textContent = `${p.n} · 공격력 ${t.m}배`;
+  $('#hPower').textContent = `${p.n} · ${myRole().e} ${myRole().n} · 공격력 ${t.m}배`;
   const mh = maxHp();
   $('#hHp').style.width = (G.me.hp/mh*100) + '%'; $('#hHpT').textContent = `${Math.ceil(G.me.hp)} / ${mh}`;
   $('#hXp').style.width = (save.xp/xpNeed(save.lvl)*100) + '%';
@@ -1822,9 +2028,16 @@ function updateHud(force){
   // boss
   let boss = null; G.mobs.forEach(m => { if (MOBS[m.t].boss && !m.gone) boss = m; });
   const W = WORLDS[G.world];
-  if (boss){ $('#hBossName').textContent = `${MOBS[boss.t].n}  ${fmt(Math.max(0,displayHp(boss)))} / ${fmt(MOBS[boss.t].hp)}`; $('#hBossHp').style.width = (Math.max(0,displayHp(boss))/MOBS[boss.t].hp*100)+'%'; }
+  if (W.siege){
+    let core = null; G.mobs.forEach(m => { if (MOBS[m.t].core && !m.gone) core = m; });
+    if (core){ $('#hBossName').textContent = `🔷 성의 수정  ${fmt(Math.max(0,displayHp(core)))} / ${fmt(MOBS[10].hp)}`; $('#hBossHp').style.width = (Math.max(0,displayHp(core))/MOBS[10].hp*100)+'%'; }
+    else { $('#hBossName').textContent = '🏗️ 새 성채를 세우는 중...'; $('#hBossHp').style.width = '0%'; }
+    const o = siegeObjective();
+    $('#hWave').textContent = o.m ? `🎯 ${o.label}${o.left > 1 ? ` (${o.left}개 남음)` : ''} · ${Math.round(Math.hypot(o.m.x-G.me.x, o.m.z-G.me.z))}m` : '🎯 성채가 다시 세워질 때까지 기다려요';
+  }
+  else if (boss){ $('#hBossName').textContent = `${MOBS[boss.t].n}  ${fmt(Math.max(0,displayHp(boss)))} / ${fmt(MOBS[boss.t].hp)}`; $('#hBossHp').style.width = (Math.max(0,displayHp(boss))/MOBS[boss.t].hp*100)+'%'; }
   else { $('#hBossName').textContent = `${MOBS[W.boss].n} 등장까지 ${Math.max(0,Math.ceil(G.bossT))}초`; $('#hBossHp').style.width = '0%'; }
-  $('#hWave').textContent = `🔥 웨이브 ${G.waveN} · 다음 웨이브까지 ${Math.max(0, Math.ceil(G.waveT))}초`;
+  if (!W.siege) $('#hWave').textContent = `🔥 웨이브 ${G.waveN} · 다음 웨이브까지 ${Math.max(0, Math.ceil(G.waveT))}초`;
   // slots cooldown
   save.slots.forEach((si, i) => {
     const el = document.getElementById('slot'+i); if (!el || si < 0) return;
@@ -1836,8 +2049,8 @@ function updateHud(force){
   // who
   const who = $('#who'); who.replaceChildren();
   const h = document.createElement('div'); h.style.color = 'var(--dim)'; h.textContent = roomOn() ? `이 월드에 ${G.others.size+1}명` : '혼자 모드'; who.append(h);
-  const meRow = document.createElement('div'); meRow.className = 'me'; meRow.textContent = `${save.name} · Lv ${save.lvl} · ${p.n}`; who.append(meRow);
-  G.others.forEach(o => { const r = document.createElement('div'); r.textContent = `${o.name} · Lv ${clamp(Math.floor(num(o.pr.l,1)),1,999)} · ${POWERS[o.pw].n}`; r.style.color = TIERS[POWERS[o.pw].t].c; who.append(r); });
+  const meRow = document.createElement('div'); meRow.className = 'me'; meRow.textContent = `${save.name} · Lv ${save.lvl} · ${myRole().e} · ${p.n}`; who.append(meRow);
+  G.others.forEach(o => { const r = document.createElement('div'); r.textContent = `${o.name} · Lv ${clamp(Math.floor(num(o.pr.l,1)),1,999)} · ${(ROLES[o.pr.rl]||{e:''}).e} · ${POWERS[o.pw].n}`; r.style.color = TIERS[POWERS[o.pw].t].c; who.append(r); });
   if (!$('#pShop').hidden && force) renderShop();
 }
 
@@ -1859,7 +2072,7 @@ requestAnimationFrame(tick);
 <script>
 (() => {
   const SB_URL = "https://ypugwrrvyokzarwqcyfr.supabase.co", SB_KEY = "sb_publishable_Xm7Hua0EX1S9PSBMWP9cRg_9RvmnUAG";
-  const MEMBERS = [{n:'준', id:'jun'}, {n:'저스틴', id:'justin'}, {n:'태훈', id:'taehoon'}, {n:'진산', id:'jinsan'}];
+  const MEMBERS = [{n:'준', id:'jun'}, {n:'저스틴', id:'justin'}, {n:'태훈', id:'taehoon'}, {n:'진산', id:'jinsan'}, {n:'큰고모', id:'bigaunt'}, {n:'짝꼬꼬', id:'jjak'}];
   const sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, storageKey:'srw-auth'}});
   let member = null, user = null;
   const $ = s => document.querySelector(s);
