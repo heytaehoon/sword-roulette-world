@@ -5810,7 +5810,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(30,60,2
 const LOWGFX = matchMedia('(pointer:coarse)').matches;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 sun.castShadow = true; sun.shadow.mapSize.set(LOWGFX ? 1024 : 2048, LOWGFX ? 1024 : 2048);
-Object.assign(sun.shadow.camera, {left:-42, right:42, top:42, bottom:-42, near:1, far:160}); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
+Object.assign(sun.shadow.camera, {left:-36, right:36, top:36, bottom:-36, near:1, far:160}); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
 function shad(obj, cast=true, recv=true){ obj.traverse(o => { if (o.isMesh && o.material && o.material.isMeshLambertMaterial){ o.castShadow = cast; o.receiveShadow = recv; } }); return obj; }
 /* solid obstacles: {x,z,r} circles or {x,z,hw,hd,ry} boxes */
 let SOLIDS = [];
@@ -5840,6 +5840,75 @@ try {
     composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.75, 0.45, 0.72));
   }
 } catch(e) { composer = null; }
+/* ---------- per-map look: sun colour & angle, colour grading, sky dome, drifting particles ---------- */
+// one entry per world (same order as WORLDS); worlds without an entry use the neutral look
+const LOOK = [
+  {sun:'#c4d4ff', sk:1.35, hk:0.9,  off:[34,48,20], tint:[0.96,1.0,1.07], sat:1.1, con:1.1,  top:'#02040e', mid:'#18284a', amb:'firefly'},   // 어두운 숲: moonlight
+  {sun:'#ffc08a', sk:1.3,  hk:0.95, off:[30,50,24], tint:[1.1,0.99,0.9],   sat:1.15, con:1.07, top:'#0c0418', mid:'#5a2440', amb:'lantern'},   // 등불 거리: warm lantern glow
+  {sun:'#dcc4ff', sk:1.3,  hk:0.9,  off:[26,56,16], tint:[1.02,0.94,1.1],  sat:1.12, con:1.1,  top:'#05020c', mid:'#3a1850', amb:'mote'},      // 미궁 성
+  {sun:'#ffe6c4', sk:1.45, hk:0.95, off:[40,44,26], tint:[1.05,1.0,0.95],  sat:1.12, con:1.07, top:'#22406e', mid:'#d89a78', amb:'dust'},      // 성채 공략: dusk
+  {sun:'#d4ecff', sk:1.35, hk:0.95, off:[28,54,20], tint:[0.9,1.0,1.14],   sat:1.0,  con:1.1,  top:'#02081a', mid:'#2a5078', amb:'snow'},      // 얼음 동굴
+  {sun:'#ffa070', sk:1.35, hk:0.9,  off:[30,50,22], tint:[1.08,0.97,0.92], sat:1.1,  con:1.08,  top:'#160202', mid:'#a02c0c', amb:'ember'},     // 불꽃 거리
+  {sun:'#fff0c4', sk:1.35, hk:0.95, off:[30,52,20], tint:[1.05,1.0,1.08],  sat:1.15, con:1.07, top:'#0a0628', mid:'#5a3a9a', amb:'star'},      // 천공 미궁
+];
+const LOOK0 = {sun:'#ffffff', sk:1, hk:1, off:[25,60,18], tint:[1,1,1], sat:1, con:1, top:null, mid:null, amb:null};
+let LK = LOOK0;
+const GradeShader = {
+  uniforms:{tDiffuse:{value:null}, tint:{value:new THREE.Vector3(1,1,1)}, sat:{value:1}, con:{value:1}},
+  vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader:'uniform sampler2D tDiffuse; uniform vec3 tint; uniform float sat; uniform float con; varying vec2 vUv;\n' +
+    'void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb * tint; float l = dot(col, vec3(0.2126, 0.7152, 0.0722));\n' +
+    ' col = mix(vec3(l), col, sat); col = (col - 0.5) * con + 0.5; gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a); }',
+};
+let gradePass = null;
+try { if (composer && THREE.ShaderPass){ gradePass = new THREE.ShaderPass(GradeShader); composer.addPass(gradePass); } } catch(e) { gradePass = null; }
+// sky dome: a gradient from the fog colour at the horizon up to the night sky, so far edges melt into it
+const skyGeo = new THREE.SphereGeometry(320, 32, 16);
+skyGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(skyGeo.attributes.position.count*3), 3));
+const skyDome = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.BackSide, fog:false, depthWrite:false}));
+skyDome.renderOrder = -1; skyDome.visible = false; scene.add(skyDome);
+function paintSky(fogC, midC, topC){
+  const pos = skyGeo.attributes.position, col = skyGeo.attributes.color, f = new THREE.Color(fogC), m = new THREE.Color(midC), t = new THREE.Color(topC), c = new THREE.Color();
+  for (let i=0;i<pos.count;i++){ const h = pos.getY(i)/320; if (h < 0.04) c.copy(f); else if (h < 0.3) c.copy(f).lerp(m, (h-0.04)/0.26); else c.copy(m).lerp(t, Math.min(1, (h-0.3)/0.5)); col.setXYZ(i, c.r, c.g, c.b); }
+  col.needsUpdate = true;
+}
+// drifting ambient particles that follow the player (fireflies, snow, embers...)
+const AMB_N = LOWGFX ? 70 : 170, AMB_BOX = 34;
+const ambTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); const g = x.createRadialGradient(16,16,0,16,16,16);
+  g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(0.35,'rgba(255,255,255,0.6)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0,0,32,32); return new THREE.CanvasTexture(c); })();
+const ambGeo = new THREE.BufferGeometry(); ambGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(AMB_N*3), 3));
+const ambMat = new THREE.PointsMaterial({size:0.35, map:ambTex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, color:'#ffffff', fog:false});
+const ambPts = new THREE.Points(ambGeo, ambMat); ambPts.frustumCulled = false; ambPts.visible = false; scene.add(ambPts);
+const ambSeed = Array.from({length:AMB_N}, () => [Math.random(), Math.random(), Math.random(), Math.random()*10]);
+const AMB = {
+  firefly:{c:'#d8ff7a', size:0.8, op:0.9}, lantern:{c:'#ffb050', size:0.7, op:0.8}, mote:{c:'#d090ff', size:0.6, op:0.75},
+  dust:{c:'#ffe2b0', size:0.4, op:0.5},    snow:{c:'#f2f8ff', size:0.55, op:0.85},    ember:{c:'#ff7a2a', size:0.6, op:0.95}, star:{c:'#ffe88a', size:0.6, op:0.85},
+};
+function applyLook(wi){
+  const W = WORLDS[wi] || WORLDS[0]; LK = Object.assign({}, LOOK0, LOOK[wi] || {});
+  sun.color.set(LK.sun); sun.intensity = W.si * LK.sk; hemi.intensity = W.hi * LK.hk;
+  if (gradePass){ gradePass.uniforms.tint.value.set(...LK.tint); gradePass.uniforms.sat.value = LK.sat; gradePass.uniforms.con.value = LK.con; }
+  skyDome.visible = !!LK.top; if (LK.top) paintSky(W.fog, LK.mid, LK.top);
+  const A = AMB[LK.amb]; ambPts.visible = !!A;
+  if (A){ ambMat.color.set(A.c); ambMat.size = A.size; ambMat.opacity = A.op; }
+}
+function updateLook(dt){
+  if (!G.me) return; const me = G.me;
+  sun.position.set(me.x + LK.off[0], LK.off[1], me.z + LK.off[2]);   // lower sun on some maps = longer shadows
+  skyDome.position.copy(camera.position);
+  if (!ambPts.visible) return;
+  const t = performance.now()/1000, pos = ambGeo.attributes.position, k = LK.amb, B = AMB_BOX;
+  for (let i=0;i<AMB_N;i++){ const [a, b, c, ph] = ambSeed[i]; let x, y, z;
+    if (k === 'snow'){ y = 14 - ((t*1.6 + ph*3) % 14); x = (a-0.5)*2*B + Math.sin(t*0.7 + ph)*1.2; z = (b-0.5)*2*B + Math.cos(t*0.5 + ph)*1.2; }
+    else if (k === 'ember' || k === 'lantern'){ y = ((t*(k === 'ember' ? 1.8 : 0.6) + ph*3) % 12); x = (a-0.5)*2*B + Math.sin(t*1.3 + ph*2)*0.8; z = (b-0.5)*2*B + Math.cos(t*1.1 + ph)*0.8; }
+    else { y = 0.6 + c*7 + Math.sin(t*0.8 + ph)*0.6; x = (a-0.5)*2*B + Math.sin(t*0.4 + ph*1.7)*2; z = (b-0.5)*2*B + Math.cos(t*0.35 + ph)*2; }
+    // wrap around the player so the cloud always surrounds them
+    x = me.x + (((x - me.x) % (2*B)) + 3*B) % (2*B) - B; z = me.z + (((z - me.z) % (2*B)) + 3*B) % (2*B) - B;
+    // fireflies & stars blink by dropping below the ground for a moment
+    if ((k === 'firefly' || k === 'star') && Math.sin(t*2 + ph*5) < -0.6) y = -5;
+    pos.setXYZ(i, x, y, z); }
+  pos.needsUpdate = true;
+}
 function draw(){ if (composer && save.glow !== false){ try { composer.render(); return; } catch(e){ composer = null; } } renderer.render(scene, camera); }
 function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w,h,false); if (composer) composer.setSize(w, h); camera.aspect = w/h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -6073,7 +6142,7 @@ function buildWorld(wi){
   worldGroup = new THREE.Group(); scene.add(worldGroup);
   scene.background = new THREE.Color(W.sky);
   scene.fog = new THREE.Fog(W.fog, W.fogN, W.fogF);
-  hemi.color.set(W.hemi); hemi.groundColor.set(W.hemiG); hemi.intensity = W.hi; sun.intensity = W.si;
+  hemi.color.set(W.hemi); hemi.groundColor.set(W.hemiG); hemi.intensity = W.hi; sun.intensity = W.si; applyLook(wi);
   const gKind = W.deco === 'town' ? 'tile' : W.deco === 'castle' ? 'wood' : 'grass';
   const gTex = noiseTex(W.ground, shade(W.ground, 0.6), shade(W.ground, 1.5), W.deco === 'darkforest' ? 22 : 30, gKind);
   const ground = mesh(new THREE.PlaneGeometry(HALF*2+40, HALF*2+40), new THREE.MeshLambertMaterial({color:'#ffffff', map:gTex})); ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; worldGroup.add(ground);
@@ -7261,7 +7330,7 @@ function tick(now){
   siegeLocal(dt);
   updateCombat(sdt);
   updateCamera(dt);
-  sun.position.set(G.me.x + 25, 60, G.me.z + 18); sun.target.position.set(G.me.x, 0, G.me.z);
+  sun.position.set(G.me.x + 25, 60, G.me.z + 18); sun.target.position.set(G.me.x, 0, G.me.z); updateLook(dt);
   updateNums(dt);
   sendPresence(false);
   hudT -= dt; if (hudT <= 0){ hudT = 0.15; updateHud(); }
