@@ -65,6 +65,18 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 .buff{font-family:var(--display);font-size:15px;padding:4px 10px;border-radius:10px;background:#58d3ff22;border:1px solid #58d3ff;color:#bdf0ff}
 .gold{font-family:var(--display);color:var(--gold);font-size:20px;font-variant-numeric:tabular-nums}
 .pw{font-size:13px;color:var(--dim)}
+.gem{font-family:var(--display);color:#d9a8ff;font-size:20px;font-variant-numeric:tabular-nums}
+.gem::before{content:"";display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-1px;transform:rotate(45deg);background:linear-gradient(135deg,#f6e0ff,#b46bff 55%,#6a28c8);box-shadow:0 0 8px #b46bff99}
+.wpn{font-family:var(--display);font-size:15px;padding:2px 8px;border-radius:8px;background:#ffb02022;border:1px solid #ffb020;color:#ffd98a}
+.forge{background:linear-gradient(90deg,#3a2418,#4a2a1e);border:2px solid #ffb02066;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.forge .fh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.forge .ft{font-family:var(--display);font-size:22px;color:#ffd98a}
+.forge .fstat{display:flex;gap:12px;flex-wrap:wrap;font-size:14px}
+.forge .fchance{height:12px;border-radius:999px;background:#0006;overflow:hidden}
+.forge .fchance i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#4ade80,#ffd23f)}
+.forge.hit{animation:forgeHit .3s ease-out}
+@keyframes forgeHit{0%{transform:translateX(0)}25%{transform:translateX(-5px)}50%{transform:translateX(5px)}100%{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){.forge.hit{animation:none}}
 .tc{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:min(420px,calc(100vw - 320px));min-width:180px;pointer-events:none}
 .wname{font-family:var(--display);font-size:22px;text-shadow:0 2px 0 #000,0 0 6px #000,0 0 10px #000a}
 .bossbar{width:100%;background:#1d1934d9;border:2px solid var(--line);border-radius:12px;padding:6px 10px;display:flex;flex-direction:column;gap:4px;font-size:13px;text-align:center}
@@ -170,7 +182,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
     <div class="row"><span class="tierbadge" id="hTier" style="font-size:12px;padding:2px 8px">일반</span><span class="pw" id="hPower">불꽃</span></div>
     <div class="row"><div class="bar"><i id="hHp" style="background:var(--hp)"></i><b id="hHpT"></b></div></div>
     <div class="row"><div class="bar" style="height:8px"><i id="hXp" style="background:var(--xp)"></i></div></div>
-    <div class="row"><span class="gold" id="hGold">0 골드</span></div>
+    <div class="row"><span class="gold" id="hGold">0 골드</span><span class="gem" id="hGem">0</span><span class="wpn" id="hWpn" hidden>⚔️ +0</span></div>
     <div class="buff" id="hBuff" hidden></div>
   </div>
   <div class="tc">
@@ -228,6 +240,13 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
   <div class="pbox">
     <div class="phead"><h2 id="shopTitle">스킬 상점</h2><span class="gold" id="shopGold"></span><button class="ghost" id="bShopX">닫기</button></div>
     <div class="pbody">
+      <div class="forge" id="forge">
+        <div class="fh"><div class="ft" id="fTitle">⚔️ 무기 강화 +0</div><span class="gem" id="fGem">0</span></div>
+        <div class="help">보스를 잡으면 <b style="color:#d9a8ff">보석</b>이 나와요. 보석과 골드로 검을 강화하면 모든 기술이 세져요. 하지만 <b>실패할 수도 있어요!</b> 실패하면 재료가 사라지고, 다음 번 성공 확률이 조금 올라가요.</div>
+        <div class="fstat" id="fStat"></div>
+        <div class="fchance"><i id="fBar" style="width:50%"></i></div>
+        <div class="fh"><span class="help" id="fWarn"></span><button class="sbtn buy" id="bForge" style="font-size:17px;padding:10px 16px">강화하기!</button></div>
+      </div>
       <div class="reroll">
         <div><div style="font-family:var(--display);font-size:20px">룰렛 다시 돌리기</div><div class="help">높은 등급이 더 잘 나와요! 하지만 <b>역할도 다시 뽑혀요</b>. 지금 탱커여도 딜러가 될 수 있어요. 열어둔 스킬과 강화는 그대로예요.</div></div>
         <button class="sbtn buy" id="bReroll">5,000 골드</button>
@@ -5941,6 +5960,7 @@ const G_CONE = new THREE.ConeGeometry(1,1,14);
 const G_CIRCLE = new THREE.CircleGeometry(1, 32);
 const G_RING = new THREE.RingGeometry(0.85, 1, 48);
 const G_PLANE = new THREE.PlaneGeometry(1,1);
+const G_GEM = new THREE.OctahedronGeometry(1, 0);
 function noiseTex(base, dark, light, rep, kind){
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
   x.fillStyle = base; x.fillRect(0,0,256,256);
@@ -6661,7 +6681,7 @@ $('#bResetNo').onclick = () => { $('#pReset').hidden = true; };
 $('#bResetYes').onclick = () => {
   if ((save.resets|0) >= MAX_RESETS) return;
   const keepName = save.name, keepAim = save.autoAim, used = (save.resets|0) + 1;
-  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
+  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, gem:0, wpn:0, wpnLuck:0, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
   persist();
   $('#pReset').hidden = true; G.on = false; $('#hud').hidden = true; $('#dead').hidden = true;
   G.mobs.forEach(m=>scene.remove(m.mesh)); G.mobs.clear();
@@ -6682,6 +6702,7 @@ function renderShop(){
   $('#shopGold').textContent = fmt(save.gold) + ' 골드';
   $('#shopTitle').textContent = POWERS[save.power].n + (save.role >= 0 ? ' · ' + ['숨결 검술','거신 체술','성가 마법'][save.role] : '') + ' 스킬 상점';
   const fsN = save.freeSpin|0; $('#bReroll').disabled = !fsN && save.gold < REROLL_COST; $('#bReroll').textContent = fsN ? `🎁 공짜 (${fsN}번)` : '5,000 골드';
+  renderForge();
   renderShopSlots();
   const list = $('#skillList'); list.replaceChildren();
   SKILLS.forEach((S0, i) => { const S = SK(i);
@@ -6780,7 +6801,7 @@ const BUFFS = [
 const BUFF_TIME = 30;
 const buffOn = k => G.buff && G.buff.k === k && G.buff.t > 0;
 function giveBuff(){ const b = BUFFS[Math.floor(Math.random()*BUFFS.length)]; G.buff = {k:b.k, n:b.n, t:BUFF_TIME}; setTimeout(()=>toast('랜덤 버프! ' + b.n + ' (30초)', '#58d3ff', 2200), 1900); }
-function powerMult(si, lv){ return (buffOn('atk') ? 1.5 : 1) * (G.me.focusT > 0 ? 1.5 : 1) * (G.me.giantT > 0 ? 1.4 : 1) * (G.me.esperT > 0 ? 1.6 : 1) * (save.role >= 0 ? myRole().atk : 1) * TIERS[POWERS[save.power].t].m * (1 + 0.08*(save.lvl-1)) * (1 + 0.22*((lv||save.skills[si])-1)); }
+function powerMult(si, lv){ return (buffOn('atk') ? 1.5 : 1) * (G.me.focusT > 0 ? 1.5 : 1) * (G.me.giantT > 0 ? 1.4 : 1) * (G.me.esperT > 0 ? 1.6 : 1) * (save.role >= 0 ? myRole().atk : 1) * TIERS[POWERS[save.power].t].m * (1 + 0.08*(save.lvl-1)) * (1 + 0.22*((lv||save.skills[si])-1)) * wpnMult(); }
 function mobAlive(m){ return !m.gone && displayHp(m) > 0; }
 function sumD(id){
   let s = G.d[id] || 0;
@@ -7096,6 +7117,69 @@ function castSkill(si, o, aim, pw, mine, ownerMesh, role){
   }
 }
 
+/* ================= WEAPON FORGE (보석 + 골드로 검 강화, 실패 확률 있음) ================= */
+// gems dropped by each boss (MOBS index → gems); the siege crystal counts as a boss too
+const BOSS_GEMS = {2:2, 5:4, 8:7, 10:5, 13:10, 16:14, 19:20};
+const WPN_MAX = 15;
+// index = the level you are trying to reach minus 1 (+1 … +15)
+const WPN_CHANCE = [95, 90, 85, 80, 70, 60, 50, 45, 40, 35, 30, 25, 20, 15, 10];
+const WPN_GEMS   = [1, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 10, 12, 15];
+const WPN_GOLD   = [100, 200, 400, 600, 900, 1300, 1800, 2500, 3500, 5000, 7000, 9500, 13000, 17000, 22000];
+const WPN_ATK = 0.1;          // +10% attack per weapon level (+15 = 2.5x)
+const WPN_LUCK = 5;           // each failure adds +5% to the next try at the same level
+const WPN_DROP_FROM = 10;     // failing at +10 or higher drops the sword one level
+if (!Number.isFinite(save.gem)) save.gem = 0;
+if (!Number.isFinite(save.wpn)) save.wpn = 0;
+if (!Number.isFinite(save.wpnLuck)) save.wpnLuck = 0;
+function wpnLv(){ return clamp(save.wpn|0, 0, WPN_MAX); }
+function wpnMult(){ return 1 + WPN_ATK * wpnLv(); }
+function forgeChance(){ const L = wpnLv(); return L >= WPN_MAX ? 0 : Math.min(100, WPN_CHANCE[L] + (save.wpnLuck|0)); }
+let forging = false;
+function renderForge(){
+  const L = wpnLv(), max = L >= WPN_MAX;
+  $('#fTitle').textContent = `⚔️ 무기 강화 +${L}`;
+  $('#fGem').textContent = fmt(save.gem|0) + ' 보석';
+  const st = $('#fStat'); st.replaceChildren();
+  const add = (t, c) => { const e = document.createElement('span'); e.textContent = t; if (c) e.style.color = c; st.append(e); };
+  add(`공격력 +${Math.round(WPN_ATK*L*100)}%`);
+  if (max){
+    add('최고 강화 달성! 🏆', '#ffd23f');
+    $('#fBar').style.width = '100%'; $('#fWarn').textContent = ''; const b = $('#bForge'); b.textContent = '최대 강화'; b.disabled = true; return;
+  }
+  const ch = forgeChance(), ng = WPN_GEMS[L], ngd = WPN_GOLD[L];
+  add(`→ +${L+1} (공격력 +${Math.round(WPN_ATK*(L+1)*100)}%)`, '#ffd98a');
+  add(`성공 확률 ${ch}%` + ((save.wpnLuck|0) > 0 ? ` (행운 +${save.wpnLuck|0}%)` : ''), ch >= 70 ? '#4ade80' : ch >= 40 ? '#ffd23f' : '#ff6b6b');
+  add(`필요: 💎 ${ng} 보석 + ${fmt(ngd)} 골드`, (save.gem|0) >= ng && save.gold >= ngd ? '' : '#ff8a8a');
+  $('#fBar').style.width = ch + '%';
+  $('#fWarn').textContent = L + 1 >= WPN_DROP_FROM ? `⚠️ +${WPN_DROP_FROM}부터는 실패하면 한 단계 내려가요` : '실패해도 단계는 그대로예요';
+  const b = $('#bForge'); b.textContent = forging ? '깡! 깡! 깡!' : '강화하기!';
+  b.disabled = forging || (save.gem|0) < ng || save.gold < ngd;
+}
+$('#bForge').onclick = () => {
+  const L = wpnLv(); if (forging || L >= WPN_MAX) return;
+  const ng = WPN_GEMS[L], ngd = WPN_GOLD[L];
+  if ((save.gem|0) < ng || save.gold < ngd) return;
+  save.gem -= ng; save.gold -= ngd; persist(); updateHud(true);
+  const ch = forgeChance(); forging = true; renderShop();
+  const box = $('#forge');
+  const hit = k => { box.classList.remove('hit'); void box.offsetWidth; box.classList.add('hit'); beep(300 + k*120, 0.08, 0.06); };
+  hit(0); setTimeout(()=>hit(1), 350); setTimeout(()=>hit(2), 700);
+  setTimeout(() => {
+    forging = false;
+    if (Math.random()*100 < ch){
+      save.wpn = L + 1; save.wpnLuck = 0;
+      sfx.levelup(); toast(`✨ 강화 성공! 검이 +${L+1}이 됐어요!`, '#ffd23f', 2400);
+      if (G.on && !G.me.dead) burst(G.me.x, 2, G.me.z, '#ffd23f', 30, 1.6);
+    } else {
+      save.wpnLuck = (save.wpnLuck|0) + WPN_LUCK;
+      if (L + 1 >= WPN_DROP_FROM){ save.wpn = L - 1; save.wpnLuck = 0; toast(`💥 강화 실패… 검이 +${L-1}로 내려갔어요`, '#ff6b6b', 2600); }
+      else toast(`💥 강화 실패… 다음엔 성공 확률 +${WPN_LUCK}%!`, '#ff8a8a', 2400);
+      beep(140, 0.35, 0.08);
+    }
+    persist(); updateHud(true); if (!$('#pShop').hidden) renderShop();
+  }, 1100);
+};
+
 /* ================= REWARDS ================= */
 function reward(t, x, z){
   const M = MOBS[t];
@@ -7108,6 +7192,17 @@ function reward(t, x, z){
     G.coins.push({mesh:c, vx:rnd(-6,6), vy:rnd(5,11), vz:rnd(-6,6), t:0});
   }
   addNum(x, 3, z, `+${fmt(gold)} 골드`, '#ffd23f');
+  const g0 = BOSS_GEMS[t] || 0;
+  if (g0){
+    const gems = g0 + (Math.random() < 0.3 ? 1 : 0);
+    save.gem = (save.gem|0) + gems;
+    for (let i=0;i<Math.min(gems, 12);i++){
+      const g = mesh(G_GEM, mat('#b46bff', {p:{emissive:new THREE.Color('#7a2ad8'), emissiveIntensity:0.8}}), 0.35, 0.5, 0.35, x+rnd(-1,1), 1.5, z+rnd(-1,1));
+      scene.add(g); G.coins.push({mesh:g, vx:rnd(-5,5), vy:rnd(7,12), vz:rnd(-5,5), t:0});
+    }
+    setTimeout(()=>addNum(x, 4.5, z, `+${gems} 보석 💎`, '#d9a8ff'), 250);
+    setTimeout(()=>toast(`💎 보석 ${gems}개 획득! 상점에서 검을 강화해요`, '#d9a8ff', 2200), 600);
+  }
   saveTimer = 1;
 }
 function addXp(n){
@@ -7706,6 +7801,7 @@ function updateHud(force){
   $('#hHp').style.width = (G.me.hp/mh*100) + '%'; $('#hHpT').textContent = `${Math.ceil(G.me.hp)} / ${mh}`;
   $('#hXp').style.width = (save.xp/xpNeed(save.lvl)*100) + '%';
   $('#hGold').textContent = fmt(save.gold) + ' 골드';
+  $('#hGem').textContent = fmt(save.gem|0); $('#hWpn').hidden = !wpnLv(); $('#hWpn').textContent = '⚔️ +' + wpnLv();
   const hb = $('#hBuff'); if (G.buff && G.buff.t > 0){ hb.hidden = false; hb.textContent = `${G.buff.n} · ${Math.ceil(G.buff.t)}초`; } else hb.hidden = true;
   // boss
   let boss = null; G.mobs.forEach(m => { if (MOBS[m.t].boss && !m.gone) boss = m; });
