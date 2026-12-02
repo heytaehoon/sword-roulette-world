@@ -7441,10 +7441,20 @@ requestAnimationFrame(tick);
 <div class="overlay" id="scrLogin" style="z-index:40">
   <div class="card">
     <h1>초능력<br>룰렛 월드</h1>
-    <p class="sub">우리 멤버만 들어올 수 있어요.</p>
+    <div class="odds" id="loginTabs" style="gap:8px"><button class="ghost" id="tabFam" style="border-color:#ffd23f">🏠 가족</button><button class="ghost" id="tabGuest">🙌 친구 (게스트)</button></div>
+    <div id="famBox" style="display:flex;flex-direction:column;gap:14px;width:100%">
+    <p class="sub">가족은 이름을 고르고 비밀번호를 넣어요.</p>
     <div class="odds" id="memberPick"></div>
-    <input type="password" id="pwIn" placeholder="비밀번호" autocomplete="current-password" style="font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);width:100%;text-align:center">
+    <input type="password" id="pwIn" placeholder="비밀번호" autocomplete="current-password" style="font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);width:100%;box-sizing:border-box;text-align:center">
     <button class="big" id="bLogin">들어가기</button>
+    </div>
+    <div id="guestBox" hidden style="display:flex;flex-direction:column;gap:12px;width:100%">
+    <p class="sub" id="guestInfo">친구 자리를 확인하는 중...</p>
+    <input type="text" id="gName" maxlength="10" placeholder="닉네임 (한글/영어/숫자 2~10글자)" autocomplete="username" style="font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);width:100%;box-sizing:border-box;text-align:center">
+    <input type="password" id="gPw" placeholder="비밀번호 (6글자 이상)" autocomplete="current-password" style="font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);width:100%;box-sizing:border-box;text-align:center">
+    <button class="big" id="gLogin">들어가기</button>
+    <button class="ghost" id="gJoin">처음 왔어요 · 게스트로 가입하기</button>
+    </div>
     <p class="sub" id="loginMsg" style="min-height:1.5em;color:#ff8a9a"></p>
   </div>
 </div>
@@ -7453,7 +7463,7 @@ requestAnimationFrame(tick);
   const SB_URL = "https://ypugwrrvyokzarwqcyfr.supabase.co", SB_KEY = "sb_publishable_Xm7Hua0EX1S9PSBMWP9cRg_9RvmnUAG";
   const MEMBERS = [{n:'준', id:'jun'}, {n:'저스틴', id:'justin'}, {n:'태훈', id:'taehoon'}, {n:'진산', id:'jinsan'}, {n:'큰고모', id:'bigaunt'}, {n:'짝꼬꼬', id:'jjak'}];
   const sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, storageKey:'srw-auth'}});
-  let member = null, user = null;
+  let member = null, user = null, isGuest = false;
   const $ = s => document.querySelector(s);
   const pick = $('#memberPick');
   MEMBERS.forEach(m => { const b = document.createElement('button'); b.className = 'ghost'; b.textContent = m.n; b.style.fontSize = '18px';
@@ -7465,6 +7475,7 @@ requestAnimationFrame(tick);
     // a signed-in account that is not on the member list gets nothing
     const { data: mem, error: me } = await sb.from('members').select('name').eq('user_id', u.id).maybeSingle();
     if (me || !mem){ await sb.auth.signOut(); msg('멤버가 아니에요.'); return; }
+    isGuest = /^g[0-9a-f]+@sword-roulette\.game$/.test(u.email || '');
     const { data: row } = await sb.from('saves').select('data').eq('user_id', u.id).maybeSingle();
     try { const key = 'psr3d-save-v1-' + u.id; const cloud = row && row.data; 
       if (cloud) localStorage.setItem('psr3d-save-v1', JSON.stringify(cloud)); else localStorage.removeItem('psr3d-save-v1');
@@ -7483,6 +7494,89 @@ requestAnimationFrame(tick);
   };
   $('#pwIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bLogin').click(); });
   sb.auth.getSession().then(({data}) => { if (data.session) afterLogin(data.session.user); });
+
+  // ---- 친구(게스트) 로그인 / 가입 ----
+  const guestEmail = name => 'g' + [...new TextEncoder().encode(name.trim().toLowerCase())].map(b => b.toString(16).padStart(2, '0')).join('') + '@sword-roulette.game';
+  const NAME_OK = /^[가-힣A-Za-z0-9_]{2,10}$/;
+  function showTab(guest){
+    $('#famBox').hidden = guest; $('#guestBox').hidden = !guest; msg('');
+    $('#tabFam').style.borderColor = guest ? '' : '#ffd23f'; $('#tabGuest').style.borderColor = guest ? '#ffd23f' : '';
+    if (guest) refreshGuestInfo();
+  }
+  $('#tabFam').onclick = () => showTab(false);
+  $('#tabGuest').onclick = () => showTab(true);
+  let gState = null;
+  async function refreshGuestInfo(){
+    const { data, error } = await sb.rpc('guest_status');
+    if (error || !data){ gState = null; $('#guestInfo').textContent = '아직 친구 자리가 열리지 않았어요.'; $('#gJoin').disabled = true; return; }
+    gState = data; const left = Math.max(0, data.max - data.count);
+    $('#guestInfo').textContent = !data.open ? '지금은 새 친구 가입이 닫혀 있어요. (이미 가입한 친구는 들어올 수 있어요)'
+      : left > 0 ? `친구 자리 ${left}개 남았어요 (${data.count} / ${data.max})` : `친구 자리가 꽉 찼어요 (${data.count} / ${data.max})`;
+    $('#gJoin').disabled = !data.open || left <= 0;
+  }
+  let gTries = 0;
+  async function guestLogin(){
+    const name = $('#gName').value.trim(), pw = $('#gPw').value;
+    if (!NAME_OK.test(name)){ msg('닉네임은 한글/영어/숫자 2~10글자예요.'); return false; }
+    if (!pw){ msg('비밀번호를 넣어 주세요.'); return false; }
+    if (gTries >= 5){ msg('너무 많이 틀렸어요. 1분 뒤에 다시 해 주세요.'); return false; }
+    const { data, error } = await sb.auth.signInWithPassword({email: guestEmail(name), password: pw});
+    if (error){ gTries++; if (gTries >= 5) setTimeout(() => gTries = 0, 60000); msg('닉네임이나 비밀번호가 틀렸어요.'); return false; }
+    $('#gPw').value = ''; afterLogin(data.user); return true;
+  }
+  $('#gLogin').onclick = async () => { $('#gLogin').disabled = true; msg(''); await guestLogin(); $('#gLogin').disabled = false; };
+  $('#gPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('#gLogin').click(); });
+  $('#gJoin').onclick = async () => {
+    const name = $('#gName').value.trim(), pw = $('#gPw').value;
+    if (!NAME_OK.test(name)){ msg('닉네임은 한글/영어/숫자 2~10글자예요.'); return; }
+    if (pw.length < 6){ msg('비밀번호는 6글자 이상으로 정해 주세요.'); return; }
+    $('#gJoin').disabled = true; msg('');
+    const { data, error } = await sb.rpc('guest_signup', {p_name: name, p_pw: pw});
+    const why = {bad_name:'닉네임은 한글/영어/숫자 2~10글자예요.', bad_pw:'비밀번호는 6글자 이상으로 정해 주세요.', closed:'지금은 새 친구 가입이 닫혀 있어요.', full:'친구 자리가 꽉 찼어요.', taken:'이미 있는 닉네임이에요. 다른 이름을 골라 주세요.'};
+    if (error || data !== 'ok'){ msg(why[data] || '가입이 안 됐어요. 잠시 뒤에 다시 해 주세요.'); refreshGuestInfo(); return; }
+    msg('가입 완료! 닉네임과 비밀번호를 꼭 기억해 두세요.'); await guestLogin();
+  };
+
+  // ---- 관리자(태훈): 친구 자리 관리 ----
+  async function setupAdmin(){
+    const { data: ok } = await sb.rpc('is_guest_admin'); if (ok !== true) return;
+    const btn = document.createElement('button'); btn.className = 'ghost'; btn.textContent = '👑 친구 자리';
+    btn.style.cssText = 'position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:45;font-size:13px;padding:5px 10px;opacity:.85';
+    const ov = document.createElement('div'); ov.className = 'overlay'; ov.hidden = true; ov.style.zIndex = '46';
+    ov.innerHTML = `<div class="card" style="gap:10px"><h2 style="margin:0">👑 친구(게스트) 자리 관리</h2>
+      <label style="display:flex;gap:8px;align-items:center;font-size:17px"><input type="checkbox" id="aOpen" style="width:22px;height:22px"> 새 친구 가입 받기</label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:17px">최대 인원 <input type="number" id="aMax" min="0" max="500" style="width:90px;font:inherit;font-size:18px;padding:6px;border-radius:10px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);text-align:center"> 명</label>
+      <button class="big" id="aSave" style="font-size:19px;padding:10px">저장</button>
+      <p class="sub" id="aMsg"></p>
+      <div id="aList" style="width:100%;max-height:40vh;overflow:auto;display:flex;flex-direction:column;gap:6px;text-align:left"></div>
+      <button class="ghost" id="aClose">닫기</button></div>`;
+    document.body.append(btn, ov);
+    const q = s => ov.querySelector(s);
+    async function load(){
+      const { data, error } = await sb.rpc('admin_guests');
+      if (error || !data){ q('#aMsg').textContent = '불러오지 못했어요.'; return; }
+      q('#aOpen').checked = data.open; q('#aMax').value = data.max;
+      q('#aMsg').textContent = `지금 친구 ${data.guests.length}명 / 최대 ${data.max}명`;
+      const list = q('#aList'); list.replaceChildren();
+      data.guests.forEach(g => {
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:var(--panel2)';
+        const t = document.createElement('span'); t.textContent = `${g.name} · ${new Date(g.at).toLocaleDateString('ko-KR')} 가입`;
+        const x = document.createElement('button'); x.className = 'ghost'; x.textContent = '내보내기'; x.style.cssText = 'font-size:13px;padding:4px 8px';
+        let armed = false;
+        x.onclick = async () => { if (!armed){ armed = true; x.textContent = '정말요? 한 번 더'; setTimeout(() => { armed = false; x.textContent = '내보내기'; }, 3000); return; }
+          await sb.rpc('admin_remove_guest', {p_name: g.name}); load(); };
+        row.append(t, x); list.append(row);
+      });
+      if (!data.guests.length){ const e = document.createElement('p'); e.className = 'sub'; e.textContent = '아직 가입한 친구가 없어요.'; list.append(e); }
+    }
+    btn.onclick = () => { ov.hidden = false; load(); };
+    q('#aClose').onclick = () => { ov.hidden = true; };
+    q('#aSave').onclick = async () => {
+      const n = Math.max(0, Math.min(500, parseInt(q('#aMax').value, 10) || 0));
+      const { error } = await sb.rpc('admin_set_guests', {p_open: q('#aOpen').checked, p_max: n});
+      q('#aMsg').textContent = error ? '저장이 안 됐어요.' : '저장했어요!'; if (!error) setTimeout(load, 600);
+    };
+  }
 
   // ---- room adapter: same interface the game uses, carried by a private Supabase Realtime channel ----
   const peer = Math.random().toString(36).slice(2, 10);
@@ -7519,7 +7613,8 @@ requestAnimationFrame(tick);
     await openChannel();
     window.claude = { use: async n => n === 'room' ? room : null };
     const s = document.createElement('script'); s.textContent = document.getElementById('gameSrc').textContent; document.body.append(s);
-    try { if (!save.name) { save.name = name; } $('#nameIn').value = save.name || name; } catch(e){}
+    try { if (!save.name || isGuest) { save.name = name; } $('#nameIn').value = save.name || name; if (isGuest){ $('#nameIn').readOnly = true; $('#nameIn').title = '게스트는 가입한 닉네임을 써요'; } } catch(e){}
+    setupAdmin();
     // mirror saves to the cloud so progress follows the member to any device
     let t = null; const local = window.persist;
     window.persist = function(){ local(); clearTimeout(t); t = setTimeout(() => sb.from('saves').upsert({user_id:user.id, data:save, updated_at:new Date().toISOString()}).then(()=>{}), 1500); };
