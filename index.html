@@ -1,8 +1,18 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' blob: data: https://ypugwrrvyokzarwqcyfr.supabase.co wss://ypugwrrvyokzarwqcyfr.supabase.co; img-src 'self' data: blob:; media-src 'self' blob: data:">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1a1150">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ability Sword">
+<meta name="application-name" content="Ability Sword">
+<title>Ability Sword</title>
 </head><body>
-<title>초능력 룰렛 월드</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap">
@@ -187,7 +197,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 <!-- Title -->
 <div class="overlay" id="scrTitle">
   <div class="card">
-    <h1>초능력<br>룰렛 월드</h1>
+    <h1 class="gameLogo"><img src="logo.png" alt="Ability Sword" style="display:block;width:min(240px,46vw,32vh);height:auto;margin:0 auto 6px;border-radius:22%;filter:drop-shadow(0 6px 18px rgba(120,140,255,.45))"></h1>
     <p class="sub">룰렛을 돌려 나만의 검술을 뽑고,<br>친구들과 몹과 보스를 물리쳐요!</p>
     <input type="text" id="nameIn" maxlength="10" placeholder="닉네임 (10글자까지)" autocomplete="off">
     <button class="big" id="bStart">룰렛 돌리러 가기</button>
@@ -7440,7 +7450,7 @@ requestAnimationFrame(tick);
 
 <div class="overlay" id="scrLogin" style="z-index:40">
   <div class="card">
-    <h1>초능력<br>룰렛 월드</h1>
+    <h1 class="gameLogo"><img src="logo.png" alt="Ability Sword" style="display:block;width:min(240px,46vw,32vh);height:auto;margin:0 auto 6px;border-radius:22%;filter:drop-shadow(0 6px 18px rgba(120,140,255,.45))"></h1>
     <div class="odds" id="loginTabs" style="gap:8px"><button class="ghost" id="tabFam" style="border-color:#ffd23f">🏠 가족</button><button class="ghost" id="tabGuest">🙌 친구 (게스트)</button></div>
     <div id="famBox" style="display:flex;flex-direction:column;gap:14px;width:100%">
     <p class="sub">가족은 이름을 고르고 비밀번호를 넣어요.</p>
