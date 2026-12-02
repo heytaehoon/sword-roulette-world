@@ -1,0 +1,5 @@
+3D models in this folder are from KayKit by Kay Lousberg (https://kaylousberg.com), licensed CC0 1.0 (public domain):
+- skel_warrior.glb, skel_minion.glb, skel_mage.glb: KayKit Character Pack: Skeletons 1.0 (weapons attached, animations trimmed)
+- medieval.glb: KayKit Medieval Hexagon Pack 1.0 (selected buildings, walls, props, trees, rocks)
+- spooky.glb: KayKit Halloween Bits 1.0 (dead trees, graves, lanterns, pumpkins, crypt)
+Textures were downscaled to 256x256 and meshes quantized with glTF-Transform.
