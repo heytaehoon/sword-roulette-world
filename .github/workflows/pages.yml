@@ -22,5 +22,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
+      # GitHub sometimes needs a few seconds before a just-uploaded artifact is listed
+      - name: Wait for artifact to be listed
+        run: sleep 15
       - id: deployment
         uses: actions/deploy-pages@v4
