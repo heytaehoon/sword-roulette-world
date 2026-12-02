@@ -5828,7 +5828,7 @@ function pushOut(o, rad){
     o.x = c.x + co*nx + si*nz; o.z = c.z - si*nx + co*nz;
   }
 }
-setTimeout(loadHeroModels, 0);
+setTimeout(loadHeroModels, 0); setTimeout(loadExtraModels, 0);
 let composer = null;
 try {
   if (!LOWGFX && THREE.EffectComposer && THREE.UnrealBloomPass){
@@ -5967,11 +5967,72 @@ function makeHero(pi, name, isMe, role){
   return g;
 }
 
+/* ---------- CC0 model packs: KayKit Skeletons / Medieval Hexagon / Halloween Bits by Kay Lousberg (kaylousberg.com) ---------- */
+const XM = {ready:false, skel:{}, props:{}};
+const XM_FILES = {warrior:'models/skel_warrior.glb', minion:'models/skel_minion.glb', mage:'models/skel_mage.glb', medieval:'models/medieval.glb', spooky:'models/spooky.glb'};
+// which mobs wear a rigged skeleton model (others keep their hand-built shapes)
+const MOB_SKIN = {4:'minion', 5:'warrior', 7:'mage', 12:'mage', 14:'minion', 16:'warrior', 17:'warrior'};
+const xmLit = {};
+function xmLambert(o, skinned){
+  const src = o.material; if (!src) return;
+  const k = (src.map ? src.map.uuid : src.color.getHexString()) + (skinned ? 's' : '');
+  o.material = xmLit[k] || (xmLit[k] = new THREE.MeshLambertMaterial({map:src.map || null, color:src.map ? 0xffffff : src.color, skinning:!!skinned}));
+}
+function loadExtraModels(){
+  if (!THREE.GLTFLoader) return;
+  const ld = new THREE.GLTFLoader(), keys = Object.keys(XM_FILES); let left = keys.length;
+  const done = () => { if (--left === 0) onExtraModels(); };
+  keys.forEach(k => ld.load(XM_FILES[k], gl => {
+    try {
+      if (k === 'medieval' || k === 'spooky'){
+        [...gl.scene.children].forEach(c => { c.traverse(o => { if (o.isMesh){ xmLambert(o); o.castShadow = true; o.receiveShadow = true; } }); XM.props[c.name] = c; });
+      } else XM.skel[k] = gl;
+    } catch(e) {}
+    done();
+  }, undefined, done));
+}
+function onExtraModels(){
+  XM.ready = Object.keys(XM.props).length > 0 || Object.keys(XM.skel).length > 0; if (!XM.ready) return;
+  if (!G.on) return;
+  buildWorld(G.world);
+  // give mobs that are already out their new look
+  G.mobs.forEach(m => { const old = m.mesh, nm = shad(makeMob(m.t), true, false); nm.position.copy(old.position); nm.visible = old.visible; scene.remove(old); scene.add(nm); m.mesh = nm; if (m.hunt){ m.hunt = false; markHunter(m); } });
+}
+// a static prop from the packs, scaled & turned; null if the packs did not load
+function prop(name, sc=1, x=0, z=0, ry=0, y=0){ const src = XM.props[name]; if (!src) return null; const o = src.clone(); o.scale.setScalar(sc); o.position.set(x, y, z); o.rotation.y = ry; return o; }
+function skinMob(body, gl, M, s){
+  const root = THREE.SkeletonUtils.clone(gl.scene), tint = new THREE.Color(M.c), ghost = !!M.fly;
+  const mats = {};
+  root.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false;
+    const src = o.material, k = src.name + (o.isSkinnedMesh ? 's' : '');
+    if (!mats[k]){ const glow = src.name === 'Glow';
+      const c = glow ? new THREE.Color(M.boss ? '#ffb020' : M.c).lerp(new THREE.Color('#ffffff'), 0.25) : new THREE.Color('#ffffff').lerp(tint, M.boss ? 0.55 : 0.4);
+      mats[k] = glow ? new THREE.MeshBasicMaterial({color:c, skinning:!!o.isSkinnedMesh})
+        : new THREE.MeshLambertMaterial({map:src.map || null, color:c, skinning:!!o.isSkinnedMesh, emissive:tint, emissiveIntensity:ghost ? 0.55 : M.boss ? 0.3 : 0.12, transparent:ghost, opacity:ghost ? 0.82 : 1}); }
+    o.material = mats[k]; });
+  root.scale.setScalar(s * (ghost ? 0.95 : 1.1));
+  const mixer = new THREE.AnimationMixer(root), acts = {};
+  for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
+  const atk = acts[ghost ? 'Spellcast_Shoot' : '1H_Melee_Attack_Chop'];
+  if (atk){ atk.setLoop(THREE.LoopOnce); atk.clampWhenFinished = false; }
+  const idle = acts[ghost ? 'Idle' : 'Idle']; if (idle) idle.play();
+  body.add(root); body.userData.skin = {mixer, acts, atk, cur:'Idle', atkT:0};
+}
+function animSkin(b, dt, moving, fast, near){
+  const S = b.userData.skin; if (!S) return;
+  const want = moving ? (fast ? 'Running_A' : 'Walking_A') : 'Idle';
+  if (want !== S.cur && S.acts[want]){ const a = S.acts[want], o = S.acts[S.cur]; a.reset().play(); if (o) a.crossFadeFrom(o, 0.2, false); S.cur = want; }
+  S.atkT -= dt; if (near && S.atk && S.atkT <= 0){ S.atkT = 1.4; S.atk.reset().setEffectiveWeight(1).fadeIn(0.08).play(); }
+  S.mixer.update(dt);
+}
+
 /* ---------- Mob models ---------- */
 function makeMob(t){
   const M = MOBS[t], s = M.r, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const eye = (x,y,z,r) => { body.add(mesh(G_SPHERE, mat('#fff'), r,r,r*0.6, x,y,z)); body.add(mesh(G_SPHERE, mat('#111'), r*0.55,r*0.55,r*0.4, x,y,z+r*0.4)); };
-  if (M.m === 'spider'){
+  const SKN = XM.ready && XM.skel[MOB_SKIN[t]];
+  if (SKN){ skinMob(body, SKN, M, s); }
+  else if (M.m === 'spider'){
     const sm = mat(M.c, {p:{emissive:new THREE.Color('#2a0a3a'), emissiveIntensity:0.3}});
     body.add(mesh(G_SPHERE, sm, s*0.85, s*0.7, s*1.0, 0, s*0.8, -s*0.6));
     body.add(mesh(G_SPHERE, sm, s*0.55, s*0.5, s*0.55, 0, s*0.75, s*0.45));
@@ -6028,7 +6089,12 @@ function makeMob(t){
     body.add(wl, wr); body.userData.wings = [wl, wr];
     body.add(mesh(G_SPHERE, mat('#ffe14d', {basic:1}), s*0.08,s*0.08,s*0.08, -s*0.16, s*0.55, s*1.75), mesh(G_SPHERE, mat('#ffe14d', {basic:1}), s*0.08,s*0.08,s*0.08, s*0.16, s*0.55, s*1.75));
   }
-  if (M.m === 'tower'){
+  if (M.m === 'tower' && XM.props.building_tower_A_red){
+    const tw = prop('building_tower_A_red', s*1.9); body.add(tw); const top = 2.19*s*1.9;
+    const orb = mesh(G_SPHERE, glowMat('#ff4a6a'), s*0.38, s*0.38, s*0.38, 0, top + s*0.55, 0); body.add(orb);
+    body.add(mesh(G_SPHERE, glowMat('#ff4a6a', 0.2), s*0.75, s*0.75, s*0.75, 0, top + s*0.55, 0));
+    body.userData.orb = orb;
+  } else if (M.m === 'tower'){
     const st = mat('#6e6878'), dk = mat('#4a4554');
     body.add(mesh(G_CYL, dk, s*0.95, s*0.5, s*0.95, 0, s*0.25, 0));
     body.add(mesh(G_CYL, st, s*0.75, s*3.2, s*0.75, 0, s*1.9, 0));
@@ -6045,7 +6111,7 @@ function makeMob(t){
     body.add(cr); body.add(mesh(G_SPHERE, glowMat('#7ef9ff', 0.15), s*1.5, s*1.8, s*1.5, 0, s*2.5, 0));
     body.userData.orb = cr;
   }
-  if (M.boss && M.m !== 'dragon'){
+  if (M.boss && M.m !== 'dragon' && !SKN){
     const crownY = M.m === 'slime' ? s*1.45 : M.m === 'spider' ? s*1.3 : s*2.5;
     const crown = new THREE.Group(); crown.position.y = crownY;
     crown.add(mesh(G_CYL, mat('#ffd23f', {p:{emissive:new THREE.Color('#ffaa00'), emissiveIntensity:0.4}}), s*0.35, s*0.18, s*0.35));
@@ -6103,6 +6169,17 @@ function buildWorld(wi){
     for (let i=0;i<90;i++){ add(mesh(G_SPHERE, glowMat(W.spark || '#ffe98a'), 0.08,0.08,0.08, (R()*2-1)*HALF, 1+R()*5, (R()*2-1)*HALF)); }
     for (let i=0;i<30;i++){ const [x,z] = spot(8); const sc = 0.5 + R()*1.1; const rk = mesh(new THREE.DodecahedronGeometry(1, 0), mat(R()<0.5 ? '#3a3f46' : '#2e3338'), sc*1.2, sc*0.8, sc, x, sc*0.3, z); rk.rotation.set(R(), R()*6, R()); add(rk); SOLIDS.push({x, z, r:sc*0.95}); }
     for (let i=0;i<140;i++){ const [x,z] = spot(4); const gr = mesh(G_CONE, mat(R()<0.5 ? '#1d3a28' : '#24432c'), 0.12, 0.6+R()*0.6, 0.12, x, 0.35, z); gr.rotation.z = (R()-0.5)*0.5; add(gr); }
+    // dead trees, old graves and lanterns (Halloween Bits pack)
+    if (XM.props.tree_dead_large && !W.leaves){
+      for (let i=0;i<16;i++){ const [x,z] = spot(12); const sc = 1.2 + R()*0.7; add(prop(R()<0.55 ? 'tree_dead_large' : 'tree_dead_medium', sc, x, z, R()*6)); SOLIDS.push({x, z, r:0.45*sc}); }
+      for (let i=0;i<4;i++){ const [gx,gz] = spot(20); const ry = R()*6;
+        for (let k=0;k<5;k++){ const x = gx + (k%3-1)*2.6, z = gz + Math.floor(k/3)*2.4; add(prop(['gravestone','grave_A','gravemarker_A'][k%3], 1.1 + R()*0.3, x, z, ry + (R()-0.5)*0.4)); SOLIDS.push({x, z, r:0.6}); }
+        add(prop(R()<0.5 ? 'fence_broken' : 'fence', 1.2, gx, gz - 2.2, 0)); }
+      for (let i=0;i<12;i++){ const [x,z] = spot(9); add(prop('lantern_standing', 1.6, x, z, R()*6)); add(mesh(G_SPHERE, glowMat('#ffb24a', 0.22), 0.8, 0.8, 0.8, x, 1.0, z)); SOLIDS.push({x, z, r:0.5}); }
+      for (let i=0;i<6;i++){ const [x,z] = spot(10); add(prop('pumpkin_orange_jackolantern', 0.9 + R()*0.4, x, z, R()*6)); add(mesh(G_SPHERE, glowMat('#ff8a2a', 0.18), 1.1, 0.9, 1.1, x, 0.6, z)); SOLIDS.push({x, z, r:0.7}); }
+      for (let i=0;i<10;i++){ const [x,z] = spot(6); add(prop(R()<0.5 ? 'skull' : 'bone_A', 0.5 + R()*0.3, x, z, R()*6, R()<0.5 ? 0 : 0.1)); }
+      { const [x,z] = [-38, -40]; add(prop('crypt', 1.3, x, z, 0.6), prop('shrine_candles', 1.4, x + 6, z + 5, 0)); SOLIDS.push({x, z, hw:4.2, hd:5.4, ry:0.6}, {x:x+6, z:z+5, r:0.8}); }
+    }
     // spider webs
     for (let i=0;i<10;i++){ const [x,z] = spot(); const w = mesh(G_RING, mat('#d8d8f0', {basic:1, p:{transparent:true, opacity:0.25, side:THREE.DoubleSide}}), 2.5,2.5,1, x, 3, z); w.rotation.y = R()*Math.PI; add(w); }
   } else if (W.deco === 'town'){
@@ -6134,6 +6211,38 @@ function buildWorld(wi){
     }
     // standing lanterns
     for (let i=0;i<24;i++){ const [x,z] = spot(6); SOLIDS.push({x, z, r:0.5}); add(mesh(G_BOX, mat('#2a1a12'), 0.5, 1.6, 0.5, x, 0.8, z), mesh(G_BOX, glowMat('#ffcf7a'), 0.7, 0.7, 0.7, x, 1.9, z), mesh(G_CONE, mat('#2a1a12'), 0.7, 0.5, 0.7, x, 2.5, z)); }
+  } else if (W.deco === 'siege' && XM.props.building_castle_red){
+    const road = mesh(G_PLANE, mat('#5a4a34'), 12, HALF*2, 1, 0, 0.03, 0); road.rotation.x = -Math.PI/2; add(road);
+    for (let i=0;i<70;i++){ const pt = mesh(G_CIRCLE, mat(W.ground2), 1,1,1, (R()*2-1)*HALF, 0.015, (R()*2-1)*HALF); pt.scale.set(3+R()*5, 3+R()*5, 1); pt.rotation.x = -Math.PI/2; add(pt); }
+    // fortress wall: stone wall pieces, towers either side of the gate
+    for (const sgn of [-1,1]){
+      for (let x = 11; x < HALF + 4; x += 9.6) add(prop('wall_straight', 4.8, sgn*x, -30, 0));
+      SOLIDS.push({x:sgn*(7+HALF+1)/2, z:-30, hw:(HALF+1-7)/2, hd:1.8, ry:0});
+      add(prop('building_tower_A_red', 3.4, sgn*7.3, -30, sgn > 0 ? Math.PI : 0)); SOLIDS.push({x:sgn*7.3, z:-30, r:1.8});
+      add(prop('flag_red', 6, sgn*7.3, -30, 0, 7.4));
+    }
+    // the castle keep behind the crystal, with two tall towers
+    add(prop('building_castle_red', 6.6, 0, -52, Math.PI)); SOLIDS.push({x:0, z:-52, hw:6.6, hd:7.4, ry:0});
+    for (const sgn of [-1,1]){ add(prop('building_tower_B_red', 5, sgn*15, -50, 0)); SOLIDS.push({x:sgn*15, z:-50, r:3.2}); }
+    // braziers inside the fortress
+    for (const [x,z] of [[-9,-40],[9,-40],[-9,-46],[9,-46]]){ add(mesh(G_CYL, mat('#2a2630'), 0.5, 2, 0.5, x, 1, z), mesh(G_SPHERE, glowMat('#ff8a2a'), 0.6, 0.8, 0.6, x, 2.4, z), mesh(G_SPHERE, glowMat('#ff8a2a', 0.18), 1.6, 1.8, 1.6, x, 2.4, z)); SOLIDS.push({x, z, r:0.6}); }
+    for (const [x,z] of [[-20,-38],[22,-36],[-34,-40],[30,-44]]) add(prop('crate_A_big', 7, x, z, R()*6), prop('barrel', 7, x+1.8, z+0.6, R()*6));
+    add(prop('building_tower_catapult_red', 3.2, -28, -42, 0.3), prop('building_tower_catapult_red', 3.2, 28, -42, -0.3)); SOLIDS.push({x:-28, z:-42, r:2}, {x:28, z:-42, r:2});
+    // our camp in the south: tents, a well, supplies and the glowing flag
+    for (const [x,z,ry] of [[-10,50,0.4],[10,50,-0.4],[-15,43,0.9],[15,43,-0.9]]){ add(prop('tent', 7, x, z, ry)); SOLIDS.push({x, z, r:2}); }
+    add(prop('building_well_blue', 4, -20, 52, 0.5), prop('weaponrack', 8, 6, 44, 0), prop('weaponrack', 8, -6, 44, 0), prop('sack', 9, 12, 46, 1), prop('barrel', 7, 13, 47.5, 0), prop('crate_A_big', 7, -12, 46.5, 0.4));
+    SOLIDS.push({x:-20, z:52, r:1.6});
+    add(mesh(G_CYL, mat('#c8b080'), 0.15, 7, 0.15, 0, 3.5, 52), mesh(G_PLANE, glowMat('#58d3ff'), 2.4, 1.5, 1, 1.25, 6.2, 52));
+    const camp = mesh(G_RING, glowMat('#58d3ff', 0.6), 4, 4, 1, 0, 0.06, 48); camp.rotation.x = -Math.PI/2; add(camp);
+    // side trees and rocks (keep the road clear)
+    const trees = ['tree_single_A', 'tree_single_B', 'tree_single_A', 'trees_A_medium'];
+    for (let i=0;i<70;i++){
+      let x = (R()*2-1)*HALF, z = (R()*2-1)*HALF; if (Math.abs(x) < 16) x += x<0 ? -16 : 16; if (z < -26 && Math.abs(x) < 30) continue; if (z > 38 && Math.abs(x) < 22) continue;
+      const sc = 0.8 + R()*0.7, kind = trees[Math.floor(R()*trees.length)];
+      add(prop(kind, (kind === 'trees_A_medium' ? 3.6 : 5.2)*sc, x, z, R()*6)); SOLIDS.push({x, z, r:(kind === 'trees_A_medium' ? 1.6 : 0.6)*sc + 0.2});
+    }
+    for (let i=0;i<20;i++){ let x = (R()*2-1)*HALF, z = (R()*2-1)*HALF; if (Math.abs(x) < 9) continue; if (z < -26 && Math.abs(x) < 30) continue; const sc = 0.6 + R()*1.0;
+      add(prop(['rock_single_A','rock_single_B','rock_single_C'][i%3], 8*sc, x, z, R()*6)); SOLIDS.push({x, z, r:sc*1.2}); }
   } else if (W.deco === 'siege'){
     // dirt road from camp (south, +z) to the enemy fortress (north, -z)
     const road = mesh(G_PLANE, mat('#5a4a34'), 12, HALF*2, 1, 0, 0.03, 0); road.rotation.x = -Math.PI/2; add(road);
@@ -7297,6 +7406,7 @@ function updateMobs(dt, now){
     b.position.y = fly;
     if (M.m === 'slime'){ const s = 1 + Math.sin(m.ph*6)*0.08; b.scale.set(1/s, s, 1/s); }
     if (b.userData.legs){ const sp = (Math.abs(m.moveX)+Math.abs(m.moveZ)) ? 14 : 3; b.userData.legs.forEach((l,k)=>{ l.rotation.y = l.userData.base + Math.sin(m.ph*sp + k*1.3)*0.25; }); }
+    if (b.userData.skin) animSkin(b, dt, !!(Math.abs(m.moveX||0) + Math.abs(m.moveZ||0) > 0.01) && M.sp > 0, M.sp >= 4.5, !m.gone && Math.hypot(m.x-me.x, m.z-me.z) < M.r + 3);
     if (b.userData.wings){ const w = Math.sin(m.ph*(M.boss?4:16))*0.5; b.userData.wings[0].rotation.z = w; b.userData.wings[1].rotation.z = -w; }
     b.rotation.y = Math.atan2(m.moveX||0, m.moveZ||1);
     g.userData.blob.scale.setScalar(M.r * (M.fly ? 0.7 : 1));
