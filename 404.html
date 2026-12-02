@@ -6113,10 +6113,19 @@ function buildWorld(wi){
     for (let i=0;i<34;i++){
       const [x,z] = spot(18); const w = 5+R()*4, d = 4+R()*3, h = 3.5+R()*2.5; const hs = new THREE.Group(); hs.position.set(x,0,z); hs.rotation.y = Math.round(R()*4)*Math.PI/2;
       hs.add(mesh(G_BOX, wallH, w, h, d, 0, h/2, 0));
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4), roofM); roof.scale.set(w*0.8, 2.2, d*0.8); roof.position.y = h + 1.1; roof.rotation.y = Math.PI/4; hs.add(roof);
+      // gable roof: triangle wall ends + two straight roof slopes meeting at a ridge (ridge runs along w)
+      const rh = d*0.42 + 0.6, ang = Math.atan2(rh, d/2), e = d/2 + 0.7, t = 0.25, L = e/Math.cos(ang);
+      const tri = new THREE.Shape(); tri.moveTo(-d/2, 0); tri.lineTo(d/2, 0); tri.lineTo(0, rh); tri.closePath();
+      const gg = new THREE.ExtrudeGeometry(tri, {depth:w, bevelEnabled:false}); gg.translate(0, 0, -w/2);
+      const gable = new THREE.Mesh(gg, wallH); gable.position.y = h; gable.rotation.y = Math.PI/2; hs.add(gable);
+      for (const s of [-1,1]){
+        const sl = mesh(G_BOX, roofM, w+1.2, t, L, 0, h + rh - (e/2)*Math.tan(ang) + Math.cos(ang)*t/2, s*(e/2 + Math.sin(ang)*t/2));
+        sl.rotation.x = s*ang; hs.add(sl);
+      }
+      hs.add(mesh(G_BOX, mat('#2a1a12'), w+1.4, 0.3, 0.3, 0, h + rh + t, 0));
       for (let k=0;k<3;k++) hs.add(mesh(G_PLANE, paper, w*0.2, h*0.35, 1, (k-1)*w*0.3, h*0.5, d/2+0.02));
       hs.add(mesh(G_BOX, mat('#22140f'), w*0.25, h*0.55, 0.05, w*0.38, h*0.28, d/2+0.03));
-      hs.add(mesh(G_BOX, mat('#2a1a12'), w+0.4, 0.3, d+0.4, 0, h, 0));
+      hs.add(mesh(G_BOX, mat('#2a1a12'), w+0.4, 0.3, d+0.4, 0, h-0.3, 0));
       hs.add(mesh(G_BOX, mat('#3a2a24'), w+0.3, 0.4, d+0.3, 0, 0.2, 0));
       for (const sx of [-1,1]) for (const sz of [-1,1]) hs.add(mesh(G_BOX, mat('#2a1a12'), 0.3, h, 0.3, sx*w/2, h/2, sz*d/2));
       hs.add(mesh(G_PLANE, mat('#8a1f2a', {p:{side:THREE.DoubleSide}}), w*0.5, 0.9, 1, -w*0.15, h*0.85, d/2+0.06));
