@@ -187,6 +187,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
       <button class="ghost" id="bWorld">월드 (M)</button>
       <button class="ghost" id="bAim">조준: 수동 (T)</button>
       <button class="ghost" id="bMusic">🔊 음악 (N)</button>
+      <button class="ghost" id="bMouse">🖱️ 마우스</button>
       <button class="ghost" id="bReset">처음부터</button>
     </div>
     <div class="who" id="who"></div>
@@ -205,7 +206,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
     <input type="text" id="nameIn" maxlength="10" placeholder="닉네임 (10글자까지)" autocomplete="off">
     <button class="big" id="bStart">룰렛 돌리러 가기</button>
     <div class="help" id="titleSave"></div>
-    <div class="help">이동 WASD · 조준 마우스 · 스킬 클릭/1~5 · 점프 스페이스 · 자동/수동 조준 T · 카메라 Q/E 또는 오른쪽 드래그 · 확대 휠</div>
+    <div class="help">이동 WASD 또는 방향키 · 조준 마우스 · 기술 왼쪽/오른쪽 클릭(🖱️ 마우스에서 바꾸기)/1~8 · 점프 스페이스 · 자동/수동 조준 T · 카메라 Q/E 또는 오른쪽 드래그 · 확대 휠</div>
   </div>
 </div>
 
@@ -243,6 +244,19 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
   <div class="pbox" style="width:min(520px,100%)">
     <div class="phead"><h2>월드 이동</h2><button class="ghost" id="bWorldX">닫기</button></div>
     <div class="pbody" id="worldList"></div>
+  </div>
+</div>
+
+<!-- Mouse buttons -->
+<div class="panel" id="pMouse" hidden>
+  <div class="pbox" style="width:min(420px,100%)">
+    <div class="phead"><h2>🖱️ 마우스 버튼 설정</h2></div>
+    <div class="pbody" style="gap:14px">
+      <label class="sub" style="display:flex;justify-content:space-between;align-items:center;gap:10px">왼쪽 클릭 <select id="selMouseL" style="font:inherit;padding:8px 10px;border-radius:10px;background:var(--panel2);color:var(--fg);border:2px solid var(--line)"></select></label>
+      <label class="sub" style="display:flex;justify-content:space-between;align-items:center;gap:10px">오른쪽 클릭 <select id="selMouseR" style="font:inherit;padding:8px 10px;border-radius:10px;background:var(--panel2);color:var(--fg);border:2px solid var(--line)"></select></label>
+      <p class="help">누르고 있으면 계속 써요. 오른쪽 클릭에 기술을 넣으면 카메라는 Q/E 키나 휠 버튼 드래그로 돌려요.</p>
+      <button class="ghost" id="bMouseX">닫기</button>
+    </div>
   </div>
 </div>
 
@@ -6423,9 +6437,18 @@ function switchWorld(wi, first){
 }
 
 /* ================= INPUT ================= */
+// e.code is the physical key, so WASD still works when the keyboard is in Korean (한글) mode or Caps Lock is on
+function keyOf(e){
+  const c = e.code || '';
+  if (/^Key[A-Z]$/.test(c)) return c.slice(3).toLowerCase();
+  if (/^(Digit|Numpad)[0-9]$/.test(c)) return c.slice(-1);
+  if (c === 'Space') return ' ';
+  if (/^Arrow/.test(c)) return c.toLowerCase();
+  return (e.key || '').toLowerCase();
+}
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return;
-  const k = e.key.toLowerCase(); keys.add(k);
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+  const k = keyOf(e); keys.add(k);
   if (!G.on) return;
   if (k === ' ') { e.preventDefault(); jump(); }
   if (k >= '1' && k <= '8') castSlot(+k-1);
@@ -6434,15 +6457,17 @@ addEventListener('keydown', e => {
   if (k === 't') toggleAim();
   if (k === 'n') toggleMusic();
   if (k === 'g'){ save.glow = save.glow === false; persist(); toast(save.glow === false ? '빛 효과 끔 (G)' : '빛 효과 켬 (G)', '#fff', 1200); }
-  if (k === 'escape') { $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pReset').hidden = true; }
+  if (k === 'escape') { $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pReset').hidden = true; $('#pMouse').hidden = true; }
 });
-addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-addEventListener('blur', () => { keys.clear(); mouse.down = false; mouse.rdown = false; });
+addEventListener('keyup', e => { keys.delete(keyOf(e)); keys.delete((e.key || '').toLowerCase()); });
+addEventListener('blur', () => { keys.clear(); mouse.down = false; mouse.rdown = false; mouse.rcast = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
 canvas.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') return;
   mouse.x = e.clientX; mouse.y = e.clientY;
-  if (e.button === 2) { mouse.rdown = true; mouse.lastX = e.clientX; }
+  if (e.button === 2 && save.mouseR >= 0) { mouse.rcast = true; }
+  else if (e.button === 2 || e.button === 1) { e.preventDefault(); mouse.rdown = true; mouse.lastX = e.clientX; }
   else if (e.button === 0) { mouse.down = true; }
 });
 addEventListener('pointermove', e => {
@@ -6451,7 +6476,7 @@ addEventListener('pointermove', e => {
   // only aim with the pointer while it is over the game world, so clicking a skill button keeps the last aim
   if (e.target === canvas){ mouse.x = e.clientX; mouse.y = e.clientY; }
 });
-addEventListener('pointerup', e => { if (e.button === 2) mouse.rdown = false; if (e.button === 0) mouse.down = false; });
+addEventListener('pointerup', e => { if (e.button === 2 || e.button === 1) { mouse.rdown = false; mouse.rcast = false; } if (e.button === 0) mouse.down = false; });
 canvas.addEventListener('wheel', e => { G.camDist = clamp(G.camDist + Math.sign(e.deltaY)*2, 10, 34); }, {passive:true});
 
 // touch: left half = joystick
@@ -6595,12 +6620,31 @@ addEventListener('pointerup', endDrag);
 addEventListener('pointercancel', e => { if (drag && drag.ghost) drag.ghost.remove(); if (drag && drag.over) drag.over.classList.remove('over'); drag = null; });
 function togglePanel(id){
   const p = $(id), open = p.hidden;
-  $('#pShop').hidden = true; $('#pWorld').hidden = true;
+  $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pMouse').hidden = true;
   if (open){ p.hidden = false; if (id==='#pShop') renderShop(); else renderWorlds(); }
 }
 function aimLabel(){ $('#bAim').textContent = (save.autoAim ? '조준: 자동' : '조준: 수동') + (isTouch ? '' : ' (T)'); }
 function toggleAim(){ save.autoAim = !save.autoAim; persist(); aimLabel(); toast(save.autoAim ? '자동 조준: 가까운 적을 노려요' : '수동 조준: 마우스로 노려요', '#58d3ff', 1600); }
 $('#bAim').onclick = toggleAim;
+/* ---- mouse button → skill slot (PC) ---- */
+function mouseSlot(v, def){ return Number.isInteger(v) && v >= -1 && v < save.slots.length ? v : def; }
+if (!Number.isInteger(save.mouseL)) save.mouseL = 0;
+if (!Number.isInteger(save.mouseR)) save.mouseR = -1;
+function renderMouseSel(){
+  const fill = (sel, val, allowCam) => {
+    sel.replaceChildren();
+    if (allowCam){ const o = document.createElement('option'); o.value = -1; o.textContent = '카메라 돌리기'; sel.append(o); }
+    save.slots.forEach((si, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${i+1}번 칸 · ${si < 0 ? '빈 칸' : skillShort(si)}`; sel.append(o); });
+    sel.value = String(val);
+  };
+  fill($('#selMouseL'), mouseSlot(save.mouseL, 0) < 0 ? 0 : mouseSlot(save.mouseL, 0), false);
+  fill($('#selMouseR'), mouseSlot(save.mouseR, -1), true);
+}
+$('#selMouseL').onchange = e => { save.mouseL = +e.target.value; persist(); };
+$('#selMouseR').onchange = e => { save.mouseR = +e.target.value; persist(); };
+$('#bMouse').onclick = () => { const open = $('#pMouse').hidden; $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pMouse').hidden = !open; if (open) renderMouseSel(); };
+$('#bMouseX').onclick = () => { $('#pMouse').hidden = true; };
+if (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches) $('#bMouse').hidden = true;
 $('#bMusic').onclick = toggleMusic; musicLabel();
 function resetLabel(){ const left = MAX_RESETS - (save.resets|0); $('#bReset').textContent = `처음부터 (${Math.max(0,left)}번)`; $('#bReset').disabled = left <= 0; }
 $('#bReset').onclick = () => { if ((save.resets|0) >= MAX_RESETS) return; $('#resetLeft').textContent = `다시 시작은 한 사람당 ${MAX_RESETS}번까지예요. 지금 하면 ${MAX_RESETS - (save.resets|0) - 1}번 남아요.`; $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pReset').hidden = false; };
@@ -7483,7 +7527,8 @@ function updatePlayer(dt){
   me.x = clamp(me.x, -HALF, HALF); me.z = clamp(me.z, -HALF, HALF);
   if (!me.leap){ me.vy -= 30*dt; me.y = Math.max(0, me.y + me.vy*dt); if (me.y === 0) me.vy = 0; }
   updateAim();
-  if (mouse.down && !isTouch) castSlot(0);
+  if (mouse.down) castSlot(mouseSlot(save.mouseL, 0));
+  if (mouse.rcast) castSlot(mouseSlot(save.mouseR, -1));
   if (isTouch){ let near = false; G.mobs.forEach(m => { if (mobAlive(m) && Math.hypot(m.x-me.x, m.z-me.z) < 14 + MOBS[m.t].r) near = true; }); if (near) castSlot(0); }
   const ax = G.aim.x - me.x, az = G.aim.z - me.z;
   if (mvx || mvz) G.moveRy = Math.atan2(mvx, mvz);
