@@ -182,7 +182,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
   <button class="jumpbtn mobbtn" id="bJump">점프</button>
 </div>
 <div id="joy" hidden><i></i></div>
-<div id="dead" hidden>쓰러졌어요!<br><span id="deadT" style="font-size:22px">3초 뒤 다시 일어나요</span></div>
+<div id="dead" hidden>쓰러졌어요!<br><span id="deadT" style="font-size:22px">3초 뒤 다시 일어나요</span><br><span style="font-size:16px;opacity:.85">기술은 모두 사라지고 레벨이 3분의 1로 줄었어요. 골드는 그대로예요!</span></div>
 
 <!-- Title -->
 <div class="overlay" id="scrTitle">
@@ -7223,7 +7223,7 @@ function updatePlayer(dt){
   if (G.buff && G.buff.t > 0){ G.buff.t -= dt; if (buffOn('regen') && !me.dead) me.hp = Math.min(maxHp(), me.hp + maxHp()*0.04*dt); }
   if (me.dead > 0){
     me.dead -= dt; $('#deadT').textContent = Math.ceil(me.dead) + (isSiege() ? '초 뒤 우리 진지에서 다시 일어나요' : '초 뒤 다시 일어나요');
-    if (me.dead <= 0){ me.dead = 0; spawnPoint(); me.hp = maxHp(); $('#dead').hidden = true; G.hero.visible = true; }
+    if (me.dead <= 0){ me.dead = 0; if (save.lvl < WORLDS[G.world].lv){ let w = 0; WORLDS.forEach((W,i) => { if (save.lvl >= W.lv && W.lv > WORLDS[w].lv) w = i; }); switchWorld(w); toast(`레벨이 낮아져서 ${WORLDS[w].n}(으)로 돌아왔어요`, '#ffb020', 2600); } else { spawnPoint(); me.hp = maxHp(); $('#dead').hidden = true; } G.hero.visible = true; }
     return;
   }
   // movement relative to camera yaw
@@ -7266,6 +7266,16 @@ function updatePlayer(dt){
   G.others.forEach(o => o.mesh.userData.aura.rotation.z += dt*1.5);
 }
 function swingSword(h, dt){ const u = h.userData; if (u.swing > 0) u.swing = Math.max(0, u.swing - dt*5); const k = u.swing; u.sword.rotation.x = 1.0 + Math.sin(k*Math.PI)*1.8; u.sword.rotation.z = -Math.sin(k*Math.PI)*1.2; }
+/* death rule: gold is kept; every learned skill is lost and the level drops to a third (Lv30 -> Lv10, never below 1) */
+function deathPenalty(){
+  const oldLv = save.lvl, newLv = Math.max(1, Math.ceil(oldLv/3));
+  save.lvl = newLv; save.xp = 0;
+  save.skills = [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0]; save.slots = [0,-1,-1,-1,-1,-1,-1,-1];
+  G.cds = G.cds.map(()=>0); G.buff = null;
+  ['focusT','giantT','steelT','esperT'].forEach(k => { if (G.me[k] > 0) G.me[k] = 0.0001; });   // let forms end on the next tick so their visuals reset
+  persist(); renderSlots(); if (!$('#pShop').hidden) renderShop(); updateHud(true);
+  setTimeout(() => toast(oldLv > newLv ? `💀 기술이 모두 사라지고 Lv ${oldLv} → Lv ${newLv} (골드는 그대로)` : '💀 기술이 모두 사라졌어요 (골드는 그대로)', '#ff6b6b', 3200), 300);
+}
 function damageMe(n){
   const me = G.me; if (me.dead) return;
   if (me.shield > 0) n *= 0.25;
@@ -7273,7 +7283,7 @@ function damageMe(n){
   n *= myRole().def; if (G.me.giantT > 0) n *= 0.5; if (G.me.steelT > 0) n *= 0.15;
   me.hp -= n; me.hurtT = 0; if (n > 0.5){ sfx.hurt(); hurtFlash(); }
   if (me.hp <= 0){ me.hp = 0; me.dead = isSiege() ? respawnWait() : 3; $('#dead').hidden = false;
-    if (isSiege()){ const lost = Math.floor(save.gold*0.1); if (lost > 0){ save.gold -= lost; saveTimer = 1; setTimeout(()=>toast(`골드 ${fmt(lost)}개를 잃었어요`, '#ffb020', 1800), 300); } } G.hero.visible = false; burst(me.x, 1, me.z, POWERS[save.power].c, 16, 1); }
+    deathPenalty(); G.hero.visible = false; burst(me.x, 1, me.z, POWERS[save.power].c, 16, 1); }
 }
 function updateMobs(dt, now){
   const me = G.me;
