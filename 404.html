@@ -5675,10 +5675,35 @@ function musicTick(){
     SND.step++; SND.next += sd;
   }
 }
+// soft clipper so impacts sound thick instead of thin
+function sfxCrunch(){ if (SND.crunch) return SND.crunch; const ws = SND.ctx.createWaveShaper(), n = 1024, cv = new Float32Array(n);
+  for (let i=0;i<n;i++){ const x = i/(n-1)*2 - 1; cv[i] = Math.tanh(x*3)/Math.tanh(3); } ws.curve = cv; const og = SND.ctx.createGain(); og.gain.value = 0.38; ws.connect(og); og.connect(SND.sfx); return SND.crunch = ws; }
+// metallic ring: a few inharmonic sine partials
+function sfxRing(t, base, vol, dur){ [1, 1.48, 2.03, 2.71].forEach((m,i) => tone(base*m, t, dur*(1 - i*0.18), 'sine', vol/(1 + i*0.7), SND.sfx)); }
 const sfx = {
-  swing(k=0){ if (!SND.ctx) return; const t = SND.ctx.currentTime; noise(t, 0.16, 0.35, SND.sfx, 3500 + k*200, 700); tone(900 + k*40, t, 0.08, 'triangle', 0.04, SND.sfx, {slide:400}); },
-  hit(){ if (!SND.ctx) return; const now = performance.now(); if (now - SND.lastHit < 55) return; SND.lastHit = now; const t = SND.ctx.currentTime; noise(t, 0.07, 0.3, SND.sfx, 1600, 500); tone(180, t, 0.09, 'square', 0.06, SND.sfx, {slide:70, lp:900}); },
-  hurt(){ if (!SND.ctx) return; const now = performance.now(); if (now - SND.lastHurt < 250) return; SND.lastHurt = now; const t = SND.ctx.currentTime; tone(110, t, 0.2, 'sawtooth', 0.12, SND.sfx, {slide:60, lp:600}); },
+  // sword swing: a band-pass "whoosh" that sweeps up then down, a low air push and a faint blade ring
+  swing(k=0){ if (!SND.ctx) return; const c = SND.ctx, t = c.currentTime, p = 1 + (Math.random()-0.5)*0.12;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = SND.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 2.2;
+    f.frequency.setValueAtTime(480*p, t); f.frequency.exponentialRampToValueAtTime((2600 + k*250)*p, t + 0.09); f.frequency.exponentialRampToValueAtTime(650*p, t + 0.24);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.07); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+    s.connect(f); f.connect(g); g.connect(SND.sfx); s.start(t, Math.random()*0.5); s.stop(t + 0.3);
+    noise(t, 0.16, 0.2, SND.sfx, 320*p, 150, 'lowpass');
+    sfxRing(t + 0.02, (1900 + k*90)*p, 0.022, 0.26); },
+  // hit: a heavy thud and crack pushed through a soft clipper, a bright tick, and a metal clang on big hits
+  hit(heavy){ if (!SND.ctx) return; const now = performance.now(); if (now - SND.lastHit < 55) return; SND.lastHit = now;
+    const t = SND.ctx.currentTime, p = 1 + (Math.random()-0.5)*0.16, cr = sfxCrunch();
+    tone(150*p, t, heavy ? 0.24 : 0.14, 'sine', heavy ? 0.6 : 0.4, cr, {slide:48});
+    noise(t, 0.06, heavy ? 0.55 : 0.38, cr, 2600*p, 600, 'lowpass');
+    noise(t, 0.035, 0.22, SND.sfx, 5200*p, 3000);
+    if (heavy) sfxRing(t, 820*p, 0.05, 0.35); },
+  // finishing blow: deeper boom; bosses get a long low boom and a bell
+  slay(boss){ if (!SND.ctx) return; const t = SND.ctx.currentTime, cr = sfxCrunch();
+    tone(110, t, boss ? 0.9 : 0.3, 'sine', boss ? 0.75 : 0.45, cr, {slide:32});
+    noise(t, boss ? 0.7 : 0.22, boss ? 0.55 : 0.3, cr, 1800, 110, 'lowpass');
+    if (boss){ sfxRing(t + 0.05, 262, 0.09, 1.6); tone(523, t + 0.12, 0.9, 'triangle', 0.06, SND.sfx, {echo:true}); }
+    else tone(1320, t + 0.04, 0.12, 'triangle', 0.035, SND.sfx, {slide:1980}); },
+  hurt(){ if (!SND.ctx) return; const now = performance.now(); if (now - SND.lastHurt < 250) return; SND.lastHurt = now; const t = SND.ctx.currentTime; tone(110, t, 0.2, 'sawtooth', 0.12, SND.sfx, {slide:60, lp:600}); tone(85, t, 0.16, 'sine', 0.3, sfxCrunch(), {slide:40}); noise(t, 0.08, 0.2, SND.sfx, 900, 300, 'lowpass'); },
   wave(){ if (!SND.ctx) return; const t = SND.ctx.currentTime; [0, 0.28].forEach((d,i) => { tone(146.8*(i?1.5:1), t+d, 0.6, 'sawtooth', 0.12, SND.sfx, {a:0.06, lp:1200}); tone(73.4, t+d, 0.5, 'sine', 0.3, SND.sfx, {slide:40}); }); },
   gong(){ if (!SND.ctx) return; const t = SND.ctx.currentTime; [1, 2.76, 5.4, 8.9].forEach((m,i) => tone(98*m, t, 2.6 - i*0.5, 'sine', 0.18/(i+1), SND.sfx, {echo:true})); tone(60, t, 0.6, 'sine', 0.4, SND.sfx, {slide:35}); },
   roar(){ if (!SND.ctx) return; const t = SND.ctx.currentTime;
@@ -6633,7 +6658,7 @@ function hitMob(m, dmg, pw, x, y, z){
   if (MOBS[m.t].st) dmg = Math.max(1, Math.round(dmg / siegeArmor()));
   const P = POWERS[pw];
   if (P.tr === 'burn') dmg = Math.round(dmg*1.12);
-  G.d[m.id] = (G.d[m.id]||0) + dmg; sfx.hit();
+  G.d[m.id] = (G.d[m.id]||0) + dmg; sfx.hit(!!MOBS[m.t].boss || dmg >= MOBS[m.t].hp*0.08);
   if (P.tr === 'slow') G.slowMap.set(m.id, performance.now()+2500);
   if (P.tr === 'heal' && !G.me.dead) G.me.hp = Math.min(maxHp(), G.me.hp + dmg*0.03 + 0.5);
   const M = MOBS[m.t];
@@ -6641,7 +6666,7 @@ function hitMob(m, dmg, pw, x, y, z){
   addNum(m.x + rnd(-0.5,0.5), (M.fly?2:0) + M.r*1.6 + 0.5, m.z, String(dmg), P.c, dead ? 'kill' : dmg >= M.hp*0.08 ? 'big' : '');
   m.flash = 0.12;
   hitSpark(m.x, hy, m.z, P.c, dead ? 1.6 : 1);
-  if (dead){ killFx(m); hitStop(M.boss ? 0.2 : 0.06); shake(M.boss ? 0.6 : 0.12, M.boss ? 0.9 : 0.22); if (M.boss) hitSpark(m.x, hy, m.z, '#ffffff', 3); }
+  if (dead){ killFx(m); sfx.slay(!!M.boss); hitStop(M.boss ? 0.2 : 0.06); shake(M.boss ? 0.6 : 0.12, M.boss ? 0.9 : 0.22); if (M.boss) hitSpark(m.x, hy, m.z, '#ffffff', 3); }
 }
 function killFx(m){
   const M = MOBS[m.t];
