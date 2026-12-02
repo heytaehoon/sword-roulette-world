@@ -7451,10 +7451,25 @@ requestAnimationFrame(tick);
 <div class="overlay" id="scrLogin" style="z-index:40">
   <div class="card">
     <h1 class="gameLogo"><img src="logo.png" alt="Ability Sword" style="display:block;width:min(240px,46vw,32vh);height:auto;margin:0 auto 6px;border-radius:22%;filter:drop-shadow(0 6px 18px rgba(120,140,255,.45))"></h1>
-    <p class="sub">우리 멤버만 들어올 수 있어요.</p>
+    <div id="resumeBox" hidden style="display:flex;flex-direction:column;gap:12px;width:100%">
+    <p class="sub">이 기기에서 마지막으로 놀던 캐릭터예요.</p>
+    <button class="big" id="bResume">계속하기</button>
+    <button class="ghost" id="bSwitch">다른 캐릭터 고르기</button>
+    </div>
+    <div class="odds" id="loginTabs" style="gap:8px"><button class="ghost" id="tabFam" style="border-color:#ffd23f">🏠 가족</button><button class="ghost" id="tabGuest">🙌 친구 (게스트)</button></div>
+    <div id="famBox" style="display:flex;flex-direction:column;gap:14px;width:100%">
+    <p class="sub">내 이름을 누르면 바로 들어가요.</p>
     <div class="odds" id="memberPick"></div>
-    <input type="password" id="pwIn" placeholder="비밀번호" autocomplete="current-password" style="font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);width:100%;text-align:center">
-    <button class="big" id="bLogin">들어가기</button>
+    <input type="password" id="pwIn" hidden placeholder="비밀번호" autocomplete="current-password" style="font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);width:100%;box-sizing:border-box;text-align:center">
+    <button class="big" id="bLogin" hidden>들어가기</button>
+    </div>
+    <div id="guestBox" hidden style="display:flex;flex-direction:column;gap:12px;width:100%">
+    <p class="sub" id="guestInfo">친구 자리를 확인하는 중...</p>
+    <input type="text" id="gName" maxlength="10" placeholder="닉네임 (한글/영어/숫자 2~10글자)" autocomplete="username" style="font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);width:100%;box-sizing:border-box;text-align:center">
+    <input type="password" id="gPw" placeholder="비밀번호 (6글자 이상)" autocomplete="current-password" style="font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);width:100%;box-sizing:border-box;text-align:center">
+    <button class="big" id="gLogin">들어가기</button>
+    <button class="ghost" id="gJoin">처음 왔어요 · 게스트로 가입하기</button>
+    </div>
     <p class="sub" id="loginMsg" style="min-height:1.5em;color:#ff8a9a"></p>
   </div>
 </div>
@@ -7463,36 +7478,163 @@ requestAnimationFrame(tick);
   const SB_URL = "https://ypugwrrvyokzarwqcyfr.supabase.co", SB_KEY = "sb_publishable_Xm7Hua0EX1S9PSBMWP9cRg_9RvmnUAG";
   const MEMBERS = [{n:'준', id:'jun'}, {n:'저스틴', id:'justin'}, {n:'태훈', id:'taehoon'}, {n:'진산', id:'jinsan'}, {n:'큰고모', id:'bigaunt'}, {n:'짝꼬꼬', id:'jjak'}];
   const sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, storageKey:'srw-auth'}});
-  let member = null, user = null;
+  let member = null, user = null, isGuest = false;
   const $ = s => document.querySelector(s);
+  const FAMILY_PW = 'ability-sword-family';  // 가족 공용 비밀번호 (가족은 이름만 누르면 들어가요)
   const pick = $('#memberPick');
-  MEMBERS.forEach(m => { const b = document.createElement('button'); b.className = 'ghost'; b.textContent = m.n; b.style.fontSize = '18px';
-    b.onclick = () => { member = m; [...pick.children].forEach(c => c.style.borderColor = ''); b.style.borderColor = '#ffd23f'; $('#pwIn').focus(); }; pick.append(b); });
   const msg = t => $('#loginMsg').textContent = t;
-  let tries = 0;
+  let busy = false;
+  async function familyLogin(m, pw){
+    if (busy) return; busy = true; msg('들어가는 중...');
+    const { data, error } = await sb.auth.signInWithPassword({email: m.id + '@sword-roulette.game', password: pw || FAMILY_PW});
+    busy = false;
+    if (error){
+      // 아직 서버에서 가족 비밀번호를 없애기 전이면 예전처럼 비밀번호를 물어봐요
+      $('#pwIn').hidden = false; $('#bLogin').hidden = false;
+      msg(pw ? '비밀번호가 틀렸어요.' : '비밀번호를 넣어 주세요.'); $('#pwIn').focus(); return;
+    }
+    $('#pwIn').value = ''; msg(''); afterLogin(data.user);
+  }
+  MEMBERS.forEach(m => { const b = document.createElement('button'); b.className = 'ghost'; b.textContent = m.n; b.style.fontSize = '18px';
+    b.onclick = () => { member = m; [...pick.children].forEach(c => c.style.borderColor = ''); b.style.borderColor = '#ffd23f'; familyLogin(m); }; pick.append(b); });
   async function afterLogin(u){
     user = u; member = MEMBERS.find(m => u.email === m.id + '@sword-roulette.game') || member;
     // a signed-in account that is not on the member list gets nothing
     const { data: mem, error: me } = await sb.from('members').select('name').eq('user_id', u.id).maybeSingle();
     if (me || !mem){ await sb.auth.signOut(); msg('멤버가 아니에요.'); return; }
+    isGuest = /^g[0-9a-f]+@sword-roulette\.game$/.test(u.email || '');
     const { data: row } = await sb.from('saves').select('data').eq('user_id', u.id).maybeSingle();
-    try { const key = 'psr3d-save-v1-' + u.id; const cloud = row && row.data; 
+    try { const cloud = row && row.data;
       if (cloud) localStorage.setItem('psr3d-save-v1', JSON.stringify(cloud)); else localStorage.removeItem('psr3d-save-v1');
     } catch(e){}
     $('#scrLogin').hidden = true; startGame(mem.name);
   }
-  $('#bLogin').onclick = async () => {
-    if (!member){ msg('이름을 먼저 골라 주세요.'); return; }
-    const pw = $('#pwIn').value; if (!pw){ msg('비밀번호를 넣어 주세요.'); return; }
-    if (tries >= 5){ msg('너무 많이 틀렸어요. 1분 뒤에 다시 해 주세요.'); return; }
-    $('#bLogin').disabled = true; msg('');
-    const { data, error } = await sb.auth.signInWithPassword({email: member.id + '@sword-roulette.game', password: pw});
-    $('#bLogin').disabled = false;
-    if (error){ tries++; if (tries >= 5) setTimeout(()=>tries = 0, 60000); msg('비밀번호가 틀렸어요.'); return; }
-    $('#pwIn').value = ''; afterLogin(data.user);
-  };
+  $('#bLogin').onclick = () => { if (!member){ msg('이름을 먼저 골라 주세요.'); return; } const pw = $('#pwIn').value; if (!pw){ msg('비밀번호를 넣어 주세요.'); return; } familyLogin(member, pw); };
   $('#pwIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bLogin').click(); });
-  sb.auth.getSession().then(({data}) => { if (data.session) afterLogin(data.session.user); });
+  // 이 기기에 남아 있는 로그인: 바로 들어가지 않고 "계속하기 / 다른 캐릭터" 를 물어봐요
+  function showPicker(on){ $('#resumeBox').hidden = on; $('#loginTabs').hidden = !on; $('#famBox').hidden = !on; $('#guestBox').hidden = true; }
+  sb.auth.getSession().then(async ({data}) => {
+    if (!data.session) return;
+    const u = data.session.user;
+    const { data: mem } = await sb.from('members').select('name').eq('user_id', u.id).maybeSingle();
+    if (!mem){ await sb.auth.signOut(); return; }
+    $('#bResume').textContent = `${mem.name}(으)로 계속하기`; showPicker(false);
+    $('#bResume').onclick = () => afterLogin(u);
+    $('#bSwitch').onclick = async () => { await sb.auth.signOut(); showPicker(true); msg(''); };
+  });
+
+  // ---- 친구(게스트) 로그인 / 가입 ----
+  const guestEmail = name => 'g' + [...new TextEncoder().encode(name.trim().toLowerCase())].map(b => b.toString(16).padStart(2, '0')).join('') + '@sword-roulette.game';
+  const NAME_OK = /^[가-힣A-Za-z0-9_]{2,10}$/;
+  function showTab(guest){
+    $('#famBox').hidden = guest; $('#guestBox').hidden = !guest; msg('');
+    $('#tabFam').style.borderColor = guest ? '' : '#ffd23f'; $('#tabGuest').style.borderColor = guest ? '#ffd23f' : '';
+    if (guest) refreshGuestInfo();
+  }
+  $('#tabFam').onclick = () => showTab(false);
+  $('#tabGuest').onclick = () => showTab(true);
+  let gState = null;
+  async function refreshGuestInfo(){
+    const { data, error } = await sb.rpc('guest_status');
+    if (error || !data){ gState = null; $('#guestInfo').textContent = '아직 친구 자리가 열리지 않았어요.'; $('#gJoin').disabled = true; return; }
+    gState = data; const left = Math.max(0, data.max - data.count);
+    $('#guestInfo').textContent = !data.open ? '지금은 새 친구 가입이 닫혀 있어요. (이미 가입한 친구는 들어올 수 있어요)'
+      : left > 0 ? `친구 자리 ${left}개 남았어요 (${data.count} / ${data.max})` : `친구 자리가 꽉 찼어요 (${data.count} / ${data.max})`;
+    $('#gJoin').disabled = !data.open || left <= 0;
+  }
+  let gTries = 0;
+  async function guestLogin(){
+    const name = $('#gName').value.trim(), pw = $('#gPw').value;
+    if (!NAME_OK.test(name)){ msg('닉네임은 한글/영어/숫자 2~10글자예요.'); return false; }
+    if (!pw){ msg('비밀번호를 넣어 주세요.'); return false; }
+    if (gTries >= 5){ msg('너무 많이 틀렸어요. 1분 뒤에 다시 해 주세요.'); return false; }
+    const { data, error } = await sb.auth.signInWithPassword({email: guestEmail(name), password: pw});
+    if (error){ gTries++; if (gTries >= 5) setTimeout(() => gTries = 0, 60000); msg('닉네임이나 비밀번호가 틀렸어요.'); return false; }
+    $('#gPw').value = ''; afterLogin(data.user); return true;
+  }
+  $('#gLogin').onclick = async () => { $('#gLogin').disabled = true; msg(''); await guestLogin(); $('#gLogin').disabled = false; };
+  $('#gPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('#gLogin').click(); });
+  $('#gJoin').onclick = async () => {
+    const name = $('#gName').value.trim(), pw = $('#gPw').value;
+    if (!NAME_OK.test(name)){ msg('닉네임은 한글/영어/숫자 2~10글자예요.'); return; }
+    if (pw.length < 6){ msg('비밀번호는 6글자 이상으로 정해 주세요.'); return; }
+    $('#gJoin').disabled = true; msg('');
+    const { data, error } = await sb.rpc('guest_signup', {p_name: name, p_pw: pw});
+    const why = {bad_name:'닉네임은 한글/영어/숫자 2~10글자예요.', bad_pw:'비밀번호는 6글자 이상으로 정해 주세요.', closed:'지금은 새 친구 가입이 닫혀 있어요.', full:'친구 자리가 꽉 찼어요.', taken:'이미 있는 닉네임이에요. 다른 이름을 골라 주세요.'};
+    if (error || data !== 'ok'){ msg(why[data] || '가입이 안 됐어요. 잠시 뒤에 다시 해 주세요.'); refreshGuestInfo(); return; }
+    msg('가입 완료! 닉네임과 비밀번호를 꼭 기억해 두세요.'); await guestLogin();
+  };
+
+  // ---- 게임 안 작은 버튼: 캐릭터 바꾸기 / (태훈) 친구 자리 관리 ----
+  const corner = document.createElement('div');
+  corner.style.cssText = 'position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:45;display:flex;gap:6px';
+  function cornerBtn(t){ const b = document.createElement('button'); b.className = 'ghost'; b.textContent = t; b.style.cssText = 'font-size:13px;padding:5px 10px;opacity:.85'; corner.append(b); return b; }
+  async function switchCharacter(){
+    try { await sb.from('saves').upsert({user_id:user.id, data:save, updated_at:new Date().toISOString()}); } catch(e){}
+    await sb.auth.signOut(); try { localStorage.removeItem('psr3d-save-v1'); } catch(e){}
+    location.reload();
+  }
+  async function setupCorner(){
+    document.body.append(corner);
+    const sw = cornerBtn('🔄 캐릭터 바꾸기'); let armed = false;
+    sw.onclick = () => { if (!armed){ armed = true; sw.textContent = '저장하고 바꿀까요? 한 번 더'; setTimeout(() => { armed = false; sw.textContent = '🔄 캐릭터 바꾸기'; }, 3000); return; } switchCharacter(); };
+    const { data: ok } = await sb.rpc('is_guest_admin'); if (ok !== true) return;
+    const btn = cornerBtn('👑 친구 자리');
+    const ov = document.createElement('div'); ov.className = 'overlay'; ov.hidden = true; ov.style.zIndex = '46';
+    const IN = 'font:inherit;font-size:18px;padding:8px;border-radius:10px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);text-align:center;box-sizing:border-box';
+    ov.innerHTML = `<div class="card" style="gap:10px"><h2 style="margin:0">👑 친구(게스트) 자리</h2>
+      <div id="aLock" style="display:flex;flex-direction:column;gap:8px;width:100%">
+        <p class="sub">관리 비밀번호를 넣어 주세요. (아빠 원래 비밀번호)</p>
+        <input type="password" id="aPin" style="${IN};width:100%">
+        <button class="big" id="aOpenPanel" style="font-size:19px;padding:10px">열기</button>
+      </div>
+      <div id="aBody" hidden style="display:flex;flex-direction:column;gap:10px;width:100%;align-items:center">
+        <p class="sub" id="aState" style="font-size:17px"></p>
+        <label style="display:flex;gap:8px;align-items:center;font-size:18px">친구 <input type="number" id="aMax" min="0" max="500" style="${IN};width:90px"> 명까지</label>
+        <button class="big" id="aStart" style="font-size:19px;padding:10px">▶ 이 인원으로 가입 시작</button>
+        <button class="ghost" id="aStop">⏸ 새 가입 닫기</button>
+        <div id="aList" style="width:100%;max-height:34vh;overflow:auto;display:flex;flex-direction:column;gap:6px;text-align:left"></div>
+      </div>
+      <p class="sub" id="aMsg" style="color:#ffd23f"></p>
+      <button class="ghost" id="aClose">닫기</button></div>`;
+    document.body.append(ov);
+    const q = s => ov.querySelector(s);
+    let pin = '';
+    const ERR = {wrong_pin:'관리 비밀번호가 틀렸어요.', locked:'너무 많이 틀려서 10분 동안 잠겼어요.', not_admin:'아빠 계정만 쓸 수 있어요.'};
+    async function load(){
+      const { data, error } = await sb.rpc('admin_guests', {p_pin: pin});
+      if (error || !data){ q('#aMsg').textContent = '불러오지 못했어요.'; return false; }
+      if (data.error){ pin = ''; q('#aLock').hidden = false; q('#aBody').hidden = true; q('#aMsg').textContent = ERR[data.error] || '안 됐어요.'; return false; }
+      q('#aLock').hidden = true; q('#aBody').hidden = false;
+      q('#aState').textContent = data.open ? `🟢 가입 받는 중 · 친구 ${data.guests.length} / ${data.max}명` : `⚪ 가입 닫힘 · 친구 ${data.guests.length}명`;
+      if (document.activeElement !== q('#aMax')) q('#aMax').value = data.max || '';
+      const list = q('#aList'); list.replaceChildren();
+      data.guests.forEach(g => {
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:var(--panel2)';
+        const t = document.createElement('span'); t.textContent = `${g.name} · ${new Date(g.at).toLocaleDateString('ko-KR')} 가입`;
+        const x = document.createElement('button'); x.className = 'ghost'; x.textContent = '내보내기'; x.style.cssText = 'font-size:13px;padding:4px 8px';
+        let armed = false;
+        x.onclick = async () => { if (!armed){ armed = true; x.textContent = '정말요? 한 번 더'; setTimeout(() => { armed = false; x.textContent = '내보내기'; }, 3000); return; }
+          await sb.rpc('admin_remove_guest', {p_pin: pin, p_name: g.name}); load(); };
+        row.append(t, x); list.append(row);
+      });
+      if (!data.guests.length){ const e = document.createElement('p'); e.className = 'sub'; e.textContent = '아직 가입한 친구가 없어요.'; list.append(e); }
+      return true;
+    }
+    async function setGuests(open){
+      const n = Math.max(0, Math.min(500, parseInt(q('#aMax').value, 10) || 0));
+      if (open && n < 1){ q('#aMsg').textContent = '몇 명까지 받을지 숫자를 먼저 써 주세요.'; return; }
+      const { data, error } = await sb.rpc('admin_set_guests', {p_pin: pin, p_open: open, p_max: n});
+      q('#aMsg').textContent = error ? '저장이 안 됐어요.' : data === 'ok' ? (open ? `친구 ${n}명까지 가입을 시작했어요!` : '새 가입을 닫았어요.') : (ERR[data] || '안 됐어요.');
+      load();
+    }
+    btn.onclick = () => { ov.hidden = false; q('#aMsg').textContent = ''; if (pin) load(); else { q('#aLock').hidden = false; q('#aBody').hidden = true; q('#aPin').focus(); } };
+    q('#aOpenPanel').onclick = async () => { pin = q('#aPin').value; q('#aPin').value = ''; q('#aMsg').textContent = ''; await load(); };
+    q('#aPin').addEventListener('keydown', e => { if (e.key === 'Enter') q('#aOpenPanel').click(); });
+    q('#aStart').onclick = () => setGuests(true);
+    q('#aStop').onclick = () => setGuests(false);
+    q('#aClose').onclick = () => { ov.hidden = true; };
+  }
 
   // ---- room adapter: same interface the game uses, carried by a private Supabase Realtime channel ----
   const peer = Math.random().toString(36).slice(2, 10);
@@ -7529,7 +7671,8 @@ requestAnimationFrame(tick);
     await openChannel();
     window.claude = { use: async n => n === 'room' ? room : null };
     const s = document.createElement('script'); s.textContent = document.getElementById('gameSrc').textContent; document.body.append(s);
-    try { if (!save.name) { save.name = name; } $('#nameIn').value = save.name || name; } catch(e){}
+    try { if (!save.name || isGuest) { save.name = name; } $('#nameIn').value = save.name || name; if (isGuest){ $('#nameIn').readOnly = true; $('#nameIn').title = '게스트는 가입한 닉네임을 써요'; } } catch(e){}
+    setupCorner();
     // mirror saves to the cloud so progress follows the member to any device
     let t = null; const local = window.persist;
     window.persist = function(){ local(); clearTimeout(t); t = setTimeout(() => sb.from('saves').upsert({user_id:user.id, data:save, updated_at:new Date().toISOString()}).then(()=>{}), 1500); };
