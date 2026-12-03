@@ -5756,7 +5756,8 @@ function musicLabel(){ const b = $('#bMusic'); if (b) b.textContent = save.music
 function toggleMusic(){ save.music = save.music === false; persist(); musicLabel(); sndInit(); if (SND.music) SND.music.gain.setTargetAtTime(save.music === false ? 0 : 0.32, SND.ctx.currentTime, 0.1); }
 function beep(f=600, d=0.04, v=0.05){ try { audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)(); const o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.frequency.value=f; o.type='square'; g.gain.value=v; o.connect(g); g.connect(audioCtx.destination); o.start(); g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+d); o.stop(audioCtx.currentTime+d+0.02);} catch(e){} }
 let luckySpin = false;   // re-spins from the shop: better odds for high tiers, but the role is re-rolled too
-function tierWeights(){ const k = Math.min(2, save.startSpins|0); return TIERS.map((t,i) => t.w * (luckySpin ? 1 + 0.6*i : Math.pow(1 - 0.15*k, i))); }
+const FAMILY = window.SRW_FAMILY === true;   // 가족 계정은 룰렛 좋은 등급 확률 UP, 강화 성공 확률 +15%
+function tierWeights(){ const k = Math.min(2, save.startSpins|0); return TIERS.map((t,i) => t.w * (luckySpin ? 1 + 0.6*i : Math.pow(1 - 0.15*k, i)) * (FAMILY ? 1 + 0.5*i : 1)); }
 function pickTier(){
   const ws = tierWeights(), tot = ws.reduce((a,b)=>a+b,0);
   let r = Math.random()*tot; for (let i=0;i<ws.length;i++){ if ((r -= ws[i]) < 0) return i; } return 0;
@@ -7158,7 +7159,8 @@ if (!Number.isFinite(save.wpn)) save.wpn = 0;
 if (!Number.isFinite(save.wpnLuck)) save.wpnLuck = 0;
 function wpnLv(){ return clamp(save.wpn|0, 0, WPN_MAX); }
 function wpnMult(){ return 1 + WPN_ATK * wpnLv(); }
-function forgeChance(){ const L = wpnLv(); return L >= WPN_MAX ? 0 : Math.min(100, WPN_CHANCE[L] + (save.wpnLuck|0)); }
+const FAMILY_FORGE = 15;
+function forgeChance(){ const L = wpnLv(); return L >= WPN_MAX ? 0 : Math.min(100, WPN_CHANCE[L] + (save.wpnLuck|0) + (window.SRW_FAMILY === true ? FAMILY_FORGE : 0)); }
 let forging = false;
 function renderForge(){
   const L = wpnLv(), max = L >= WPN_MAX;
@@ -7173,7 +7175,7 @@ function renderForge(){
   }
   const ch = forgeChance(), ng = WPN_GEMS[L], ngd = WPN_GOLD[L];
   add(`→ +${L+1} (공격력 +${Math.round(WPN_ATK*(L+1)*100)}%)`, '#ffd98a');
-  add(`성공 확률 ${ch}%` + ((save.wpnLuck|0) > 0 ? ` (행운 +${save.wpnLuck|0}%)` : ''), ch >= 70 ? '#4ade80' : ch >= 40 ? '#ffd23f' : '#ff6b6b');
+  add(`성공 확률 ${ch}%` + ((save.wpnLuck|0) > 0 ? ` (행운 +${save.wpnLuck|0}%)` : '') + (window.SRW_FAMILY === true ? ` (가족 +${FAMILY_FORGE}%)` : ''), ch >= 70 ? '#4ade80' : ch >= 40 ? '#ffd23f' : '#ff6b6b');
   add(`필요: 💎 ${ng} 보석 + ${fmt(ngd)} 골드`, (save.gem|0) >= ng && save.gold >= ngd ? '' : '#ff8a8a');
   $('#fBar').style.width = ch + '%';
   $('#fWarn').textContent = L + 1 >= WPN_DROP_FROM ? `⚠️ +${WPN_DROP_FROM}부터는 실패하면 한 단계 내려가요` : '실패해도 단계는 그대로예요';
@@ -8090,6 +8092,7 @@ requestAnimationFrame(tick);
     if (gameStarted) return; gameStarted = true;
     await openChannel();
     window.claude = { use: async n => n === 'room' ? room : null };
+    window.SRW_FAMILY = !isGuest;
     const s = document.createElement('script'); s.textContent = document.getElementById('gameSrc').textContent; document.body.append(s);
     try { if (!save.name || isGuest) { save.name = name; } $('#nameIn').value = save.name || name; if (isGuest){ $('#nameIn').readOnly = true; $('#nameIn').title = '게스트는 가입한 닉네임을 써요'; } } catch(e){}
     setupCorner();
