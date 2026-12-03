@@ -7880,9 +7880,9 @@ requestAnimationFrame(tick);
     <div id="guestBox" hidden style="display:flex;flex-direction:column;gap:12px;width:100%">
     <p class="sub" id="guestInfo">친구 자리를 확인하는 중...</p>
     <input type="text" id="gName" maxlength="10" placeholder="닉네임 (한글/영어/숫자 2~10글자)" autocomplete="username" style="font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);width:100%;box-sizing:border-box;text-align:center">
-    <input type="password" id="gPw" placeholder="비밀번호 (6글자 이상)" autocomplete="current-password" style="font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);width:100%;box-sizing:border-box;text-align:center">
+    <input type="password" id="gPw" hidden placeholder="이 닉네임의 비밀번호" autocomplete="current-password" style="font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);width:100%;box-sizing:border-box;text-align:center">
     <button class="big" id="gLogin">들어가기</button>
-    <button class="ghost" id="gJoin">처음 왔어요 · 게스트로 가입하기</button>
+    <p class="sub" style="font-size:13px">닉네임만 쓰면 돼요. 처음이면 자동으로 가입돼요.</p>
     </div>
     <p class="sub" id="loginMsg" style="min-height:1.5em;color:#ff8a9a"></p>
   </div>
@@ -7950,34 +7950,40 @@ requestAnimationFrame(tick);
   let gState = null;
   async function refreshGuestInfo(){
     const { data, error } = await sb.rpc('guest_status');
-    if (error || !data){ gState = null; $('#guestInfo').textContent = '아직 친구 자리가 열리지 않았어요.'; $('#gJoin').disabled = true; return; }
+    if (error || !data){ gState = null; $('#guestInfo').textContent = '아직 친구 자리가 열리지 않았어요.'; return; }
     gState = data; const left = Math.max(0, data.max - data.count);
     $('#guestInfo').textContent = !data.open ? '지금은 새 친구 가입이 닫혀 있어요. (이미 가입한 친구는 들어올 수 있어요)'
       : left > 0 ? `친구 자리 ${left}개 남았어요 (${data.count} / ${data.max})` : `친구 자리가 꽉 찼어요 (${data.count} / ${data.max})`;
-    $('#gJoin').disabled = !data.open || left <= 0;
   }
-  let gTries = 0;
-  async function guestLogin(){
-    const name = $('#gName').value.trim(), pw = $('#gPw').value;
-    if (!NAME_OK.test(name)){ msg('닉네임은 한글/영어/숫자 2~10글자예요.'); return false; }
-    if (!pw){ msg('비밀번호를 넣어 주세요.'); return false; }
-    if (gTries >= 5){ msg('너무 많이 틀렸어요. 1분 뒤에 다시 해 주세요.'); return false; }
-    const { data, error } = await sb.auth.signInWithPassword({email: guestEmail(name), password: pw});
-    if (error){ gTries++; if (gTries >= 5) setTimeout(() => gTries = 0, 60000); msg('닉네임이나 비밀번호가 틀렸어요.'); return false; }
-    $('#gPw').value = ''; afterLogin(data.user); return true;
-  }
-  $('#gLogin').onclick = async () => { $('#gLogin').disabled = true; msg(''); await guestLogin(); $('#gLogin').disabled = false; };
-  $('#gPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('#gLogin').click(); });
-  $('#gJoin').onclick = async () => {
-    const name = $('#gName').value.trim(), pw = $('#gPw').value;
+  // 게스트는 비밀번호 없이 닉네임만: 모든 게스트가 같은 공용 비밀번호를 써요
+  const GUEST_PW = 'ability-sword-guest';
+  let gTries = 0, gBusy = false;
+  async function guestEnter(){
+    if (gBusy) return; const name = $('#gName').value.trim(), typed = $('#gPw').value;
     if (!NAME_OK.test(name)){ msg('닉네임은 한글/영어/숫자 2~10글자예요.'); return; }
-    if (pw.length < 6){ msg('비밀번호는 6글자 이상으로 정해 주세요.'); return; }
-    $('#gJoin').disabled = true; msg('');
-    const { data, error } = await sb.rpc('guest_signup', {p_name: name, p_pw: pw});
-    const why = {bad_name:'닉네임은 한글/영어/숫자 2~10글자예요.', bad_pw:'비밀번호는 6글자 이상으로 정해 주세요.', closed:'지금은 새 친구 가입이 닫혀 있어요.', full:'친구 자리가 꽉 찼어요.', taken:'이미 있는 닉네임이에요. 다른 이름을 골라 주세요.'};
-    if (error || data !== 'ok'){ msg(why[data] || '가입이 안 됐어요. 잠시 뒤에 다시 해 주세요.'); refreshGuestInfo(); return; }
-    msg('가입 완료! 닉네임과 비밀번호를 꼭 기억해 두세요.'); await guestLogin();
-  };
+    if (gTries >= 5){ msg('너무 많이 틀렸어요. 1분 뒤에 다시 해 주세요.'); return; }
+    gBusy = true; $('#gLogin').disabled = true; msg('들어가는 중...');
+    try {
+      let r = await sb.auth.signInWithPassword({email: guestEmail(name), password: typed || GUEST_PW});
+      if (r.error && !typed){
+        // 처음 온 친구면 자동 가입
+        const { data, error } = await sb.rpc('guest_signup', {p_name: name, p_pw: GUEST_PW});
+        if (!error && data === 'ok') r = await sb.auth.signInWithPassword({email: guestEmail(name), password: GUEST_PW});
+        else if (data === 'taken'){
+          // 예전에 비밀번호를 정해서 가입한 닉네임이면 그 비밀번호를 물어봐요
+          $('#gPw').hidden = false; $('#gPw').focus(); msg('이 닉네임은 이미 있어요. 내 닉네임이면 비밀번호를 넣고, 아니면 다른 닉네임을 써 주세요.'); return;
+        } else {
+          const why = {bad_name:'닉네임은 한글/영어/숫자 2~10글자예요.', closed:'지금은 새 친구 가입이 닫혀 있어요. 아빠(태훈)가 👑 버튼으로 열어야 해요.', full:'친구 자리가 꽉 찼어요.'};
+          msg(why[data] || '아직 친구 자리가 열리지 않았어요.'); refreshGuestInfo(); return;
+        }
+      }
+      if (r.error){ gTries++; if (gTries >= 5) setTimeout(() => gTries = 0, 60000); msg(typed ? '비밀번호가 틀렸어요.' : '들어가지 못했어요. 잠시 뒤에 다시 해 주세요.'); return; }
+      $('#gPw').value = ''; msg(''); afterLogin(r.data.user);
+    } finally { gBusy = false; $('#gLogin').disabled = false; }
+  }
+  $('#gLogin').onclick = guestEnter;
+  $('#gName').addEventListener('keydown', e => { if (e.key === 'Enter') guestEnter(); });
+  $('#gPw').addEventListener('keydown', e => { if (e.key === 'Enter') guestEnter(); });
 
   // ---- 게임 안 작은 버튼: 캐릭터 바꾸기 / (태훈) 친구 자리 관리 ----
   const corner = document.createElement('div');
