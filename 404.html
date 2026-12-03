@@ -201,6 +201,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
       <button class="ghost" id="bMusic">🔊 음악 (N)</button>
       <button class="ghost" id="bMouse">🖱️ 마우스</button>
       <button class="ghost" id="bReset">처음부터</button>
+      <button class="ghost" id="bSaveExit" style="border-color:#4ade80">💾 저장하고 나가기</button>
     </div>
     <div class="who" id="who"></div>
   </div>
@@ -7987,19 +7988,25 @@ requestAnimationFrame(tick);
   $('#gName').addEventListener('keydown', e => { if (e.key === 'Enter') guestEnter(); });
   $('#gPw').addEventListener('keydown', e => { if (e.key === 'Enter') guestEnter(); });
 
-  // ---- 게임 안 작은 버튼: 캐릭터 바꾸기 / (태훈) 친구 자리 관리 ----
+  // ---- 게임 안 버튼: 저장하고 나가기 / (태훈) 친구 자리 관리 ----
   const corner = document.createElement('div');
   corner.style.cssText = 'position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:45;display:flex;gap:6px';
   function cornerBtn(t){ const b = document.createElement('button'); b.className = 'ghost'; b.textContent = t; b.style.cssText = 'font-size:13px;padding:5px 10px;opacity:.85'; corner.append(b); return b; }
-  async function switchCharacter(){
-    try { await sb.from('saves').upsert({user_id:user.id, data:save, updated_at:new Date().toISOString()}); } catch(e){}
+  // 💾 저장하고 나가기: 클라우드에 저장이 끝난 걸 확인한 뒤 로그아웃하고 첫 화면(캐릭터 고르기)으로
+  async function saveAndExit(btn){
+    btn.disabled = true; btn.textContent = '💾 저장하는 중...';
+    try { window.persist && window.persist(); } catch(e){}
+    let ok = false;
+    try { const { error } = await sb.from('saves').upsert({user_id:user.id, data:save, updated_at:new Date().toISOString()}); ok = !error; } catch(e){}
+    if (!ok){ btn.disabled = false; btn.textContent = '⚠️ 저장 실패 · 다시 누르기'; return; }
+    btn.textContent = '✅ 저장 완료!';
     await sb.auth.signOut(); try { localStorage.removeItem('psr3d-save-v1'); } catch(e){}
-    location.reload();
+    setTimeout(() => location.reload(), 500);
   }
   async function setupCorner(){
     document.body.append(corner);
-    const sw = cornerBtn('🔄 캐릭터 바꾸기'); let armed = false;
-    sw.onclick = () => { if (!armed){ armed = true; sw.textContent = '저장하고 바꿀까요? 한 번 더'; setTimeout(() => { armed = false; sw.textContent = '🔄 캐릭터 바꾸기'; }, 3000); return; } switchCharacter(); };
+    const se = document.getElementById('bSaveExit');
+    if (se) se.onclick = () => saveAndExit(se);
     const { data: ok } = await sb.rpc('is_guest_admin'); if (ok !== true) return;
     const btn = cornerBtn('👑 친구 자리');
     const ov = document.createElement('div'); ov.className = 'overlay'; ov.hidden = true; ov.style.zIndex = '46';
