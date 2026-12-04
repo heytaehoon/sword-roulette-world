@@ -5467,7 +5467,7 @@ const EXI = n => POWERS.findIndex(p => p.hidden && p.n === n);
 const SK = (i, role) => { const r = role ?? save.role; return (ROLE_SKILLS[r] || SKILLS)[i] || SKILLS[i]; };
 const MAX_SKILL_LV = 10;
 const REROLL_COST = 5000;
-const WAVE_EVERY = 25;
+const WAVE_EVERY = 60;
 const skillName = (pw,i) => save.role >= 0 ? SK(i).s : `${POWERS[pw].e} ${i+1}식 · ${SKILLS[i].s}`;
 const skillShort = i => SK(i).s.replace(/^.*· /, '');
 const upCost = (i,lv) => Math.round((SKILLS[i].cost*0.35 + 80) * lv);
