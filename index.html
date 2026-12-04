@@ -7930,7 +7930,13 @@ requestAnimationFrame(tick);
   $('#pwIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bLogin').click(); });
   // 이 기기에 남아 있는 로그인: 바로 들어가지 않고 "계속하기 / 다른 캐릭터" 를 물어봐요
   function showPicker(on){ $('#resumeBox').hidden = on; $('#loginTabs').hidden = !on; $('#famBox').hidden = !on; $('#guestBox').hidden = true; }
+  // 바로가기 링크: ?who=jun (또는 ?who=준) 이면 그 캐릭터로 곧장 들어가요
+  const WANT = (() => { try { const q = new URLSearchParams(location.search).get('who'); return q ? MEMBERS.find(m => m.id === q || m.n === q) || null : null; } catch(e){ return null; } })();
   sb.auth.getSession().then(async ({data}) => {
+    if (WANT){ const u = data.session && data.session.user;
+      if (u && u.email === WANT.id + '@sword-roulette.game'){ afterLogin(u); return; }
+      if (u) await sb.auth.signOut();
+      member = WANT; [...pick.children].forEach(c => c.style.borderColor = c.textContent === WANT.n ? '#ffd23f' : ''); familyLogin(WANT); return; }
     if (!data.session) return;
     const u = data.session.user;
     const { data: mem } = await sb.from('members').select('name').eq('user_id', u.id).maybeSingle();
