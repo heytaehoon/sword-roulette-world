@@ -5519,6 +5519,7 @@ const BOSS_RESPAWN = 30;    // seconds
 /* ================= SAVE ================= */
 const SAVE_KEY = 'psr3d-save-v1';
 const MAX_RESETS = 3;
+const FREE_RESET = window.SRW_FREE_RESET === true;   // 준상(jun) 계정은 처음부터 하기 횟수 제한 없음
 const NSLOT = 8;
 const save = {resets:0, name:'', power:-1, lvl:1, xp:0, gold:0, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1]};
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') Object.assign(save, s); } catch(e) {}
@@ -6702,11 +6703,11 @@ $('#bMouse').onclick = () => { const open = $('#pMouse').hidden; $('#pShop').hid
 $('#bMouseX').onclick = () => { $('#pMouse').hidden = true; };
 if (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches) $('#bMouse').hidden = true;
 $('#bMusic').onclick = toggleMusic; musicLabel();
-function resetLabel(){ const left = MAX_RESETS - (save.resets|0); $('#bReset').textContent = `처음부터 (${Math.max(0,left)}번)`; $('#bReset').disabled = left <= 0; }
-$('#bReset').onclick = () => { if ((save.resets|0) >= MAX_RESETS) return; $('#resetLeft').textContent = `다시 시작은 한 사람당 ${MAX_RESETS}번까지예요. 지금 하면 ${MAX_RESETS - (save.resets|0) - 1}번 남아요.`; $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pReset').hidden = false; };
+function resetLabel(){ if (FREE_RESET){ $('#bReset').textContent = '처음부터 (무제한)'; $('#bReset').disabled = false; return; } const left = MAX_RESETS - (save.resets|0); $('#bReset').textContent = `처음부터 (${Math.max(0,left)}번)`; $('#bReset').disabled = left <= 0; }
+$('#bReset').onclick = () => { if (!FREE_RESET && (save.resets|0) >= MAX_RESETS) return; $('#resetLeft').textContent = FREE_RESET ? '준상이는 처음부터 하기를 몇 번이든 할 수 있어요!' : `다시 시작은 한 사람당 ${MAX_RESETS}번까지예요. 지금 하면 ${MAX_RESETS - (save.resets|0) - 1}번 남아요.`; $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pReset').hidden = false; };
 $('#bResetNo').onclick = () => { $('#pReset').hidden = true; };
 $('#bResetYes').onclick = () => {
-  if ((save.resets|0) >= MAX_RESETS) return;
+  if (!FREE_RESET && (save.resets|0) >= MAX_RESETS) return;
   const keepName = save.name, keepAim = save.autoAim, used = (save.resets|0) + 1;
   Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, gem:0, wpn:0, wpnLuck:0, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
   persist();
@@ -8106,6 +8107,7 @@ requestAnimationFrame(tick);
     await openChannel();
     window.claude = { use: async n => n === 'room' ? room : null };
     window.SRW_FAMILY = !isGuest;
+    window.SRW_FREE_RESET = !!(user && user.email === 'jun@sword-roulette.game');
     const s = document.createElement('script'); s.textContent = document.getElementById('gameSrc').textContent; document.body.append(s);
     try { if (!save.name || isGuest) { save.name = name; } $('#nameIn').value = save.name || name; if (isGuest){ $('#nameIn').readOnly = true; $('#nameIn').title = '게스트는 가입한 닉네임을 써요'; } } catch(e){}
     setupCorner();
