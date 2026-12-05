@@ -151,6 +151,13 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 /* ---- polish layer ---- */
 .tl,.bossbar,.who,#hud .ghost,.slot{background:linear-gradient(180deg,#2b2553ee,#16132ae8);border:1px solid #ffffff22;box-shadow:0 10px 28px #0007,inset 0 1px 0 #ffffff1f;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .tl{border-radius:18px;padding:12px 14px;border-top:3px solid var(--pc,#ffd23f)}
+.tl.has-av{padding-left:84px;width:min(344px,calc(100vw - 20px))}
+.portrait-av{position:absolute;left:10px;top:12px;width:64px;height:64px;border-radius:50%;background-color:#0006;background-size:330%;background-position:50% 5%;border:3px solid var(--pc,#ffd23f);box-shadow:0 2px 10px #0008}
+.portrait-card{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle,#000a,#000e);animation:pcIn .45s ease-out;cursor:pointer}
+.portrait-card img{max-height:72vh;max-width:86vw;border-radius:18px;border:3px solid #ffd23f;box-shadow:0 0 40px #ffb02e88}
+.portrait-card b{font-size:clamp(22px,5vw,34px);color:#fff;text-shadow:0 2px 8px #000}
+.portrait-card.out{opacity:0;transition:opacity .4s}
+@keyframes pcIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 .nm{font-size:21px;text-shadow:0 2px 0 #0008}
 .bar{background:#0009;box-shadow:inset 0 1px 3px #000a}
 .bar i{transition:width .2s ease-out}
@@ -8319,6 +8326,23 @@ requestAnimationFrame(tick);
     connected(){ return ready; }, onConnection(fn){ setTimeout(() => fn(ready)); return () => {}; },
   };
   let gameStarted = false;
+  // 준상·준모 캐릭터 그림: 서버(가족만 읽기 가능)에서 받아 와서 왼쪽 위 얼굴과 첫 소개 카드로 보여줘요
+  async function showPortrait(id){
+    if (!id) return;
+    try {
+      const { data } = await sb.from('portraits').select('title,img').eq('id', id).maybeSingle();
+      if (!data || !/^data:image\/(jpeg|png|webp);base64,/.test(data.img)) return;
+      const av = document.createElement('div'); av.style.backgroundImage = 'url("' + data.img + '")'; av.title = data.title; av.className = 'portrait-av';   // zoomed in on the face
+      const tl = document.querySelector('#hud .tl'); if (tl){ tl.prepend(av); tl.classList.add('has-av'); }
+      if (sessionStorage.getItem('srw-intro-' + id)) return; sessionStorage.setItem('srw-intro-' + id, '1');
+      const card = document.createElement('div'); card.className = 'portrait-card';
+      const im = document.createElement('img'); im.src = data.img; im.alt = data.title;
+      const t = document.createElement('b'); t.textContent = (id === 'junsang' ? '🔥 ' : '⚡ ') + data.title;
+      card.append(im, t); document.body.append(card);
+      const close = () => { card.classList.add('out'); setTimeout(() => card.remove(), 400); };
+      card.onclick = close; setTimeout(close, 4500);
+    } catch(e){}
+  }
   async function startGame(name){
     if (gameStarted) return; gameStarted = true;
     await openChannel();
@@ -8329,6 +8353,7 @@ requestAnimationFrame(tick);
     const s = document.createElement('script'); s.textContent = document.getElementById('gameSrc').textContent; document.body.append(s);
     try { if (!save.name || isGuest) { save.name = name; } $('#nameIn').value = save.name || name; if (isGuest){ $('#nameIn').readOnly = true; $('#nameIn').title = '게스트는 가입한 닉네임을 써요'; } } catch(e){}
     setupCorner();
+    if (!isGuest) showPortrait(window.SRW_SKIN);
     // mirror saves to the cloud so progress follows the member to any device
     let t = null; const local = window.persist;
     window.persist = function(){ local(); clearTimeout(t); t = setTimeout(() => sb.from('saves').upsert({user_id:user.id, data:save, updated_at:new Date().toISOString()}).then(()=>{}), 1500); };
