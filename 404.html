@@ -151,6 +151,13 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 /* ---- polish layer ---- */
 .tl,.bossbar,.who,#hud .ghost,.slot{background:linear-gradient(180deg,#2b2553ee,#16132ae8);border:1px solid #ffffff22;box-shadow:0 10px 28px #0007,inset 0 1px 0 #ffffff1f;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .tl{border-radius:18px;padding:12px 14px;border-top:3px solid var(--pc,#ffd23f)}
+.tl.has-av{padding-left:84px;width:min(344px,calc(100vw - 20px))}
+.portrait-av{position:absolute;left:10px;top:12px;width:64px;height:64px;border-radius:50%;background-color:#0006;background-size:330%;background-position:50% 5%;border:3px solid var(--pc,#ffd23f);box-shadow:0 2px 10px #0008}
+.portrait-card{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle,#000a,#000e);animation:pcIn .45s ease-out;cursor:pointer}
+.portrait-card img{max-height:72vh;max-width:86vw;border-radius:18px;border:3px solid #ffd23f;box-shadow:0 0 40px #ffb02e88}
+.portrait-card b{font-size:clamp(22px,5vw,34px);color:#fff;text-shadow:0 2px 8px #000}
+.portrait-card.out{opacity:0;transition:opacity .4s}
+@keyframes pcIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 .nm{font-size:21px;text-shadow:0 2px 0 #0008}
 .bar{background:#0009;box-shadow:inset 0 1px 3px #000a}
 .bar i{transition:width .2s ease-out}
@@ -6123,6 +6130,73 @@ function heroModel(role, color){
   if (acts.Idle) acts.Idle.play();
   return {root, mixer, acts, atk, cur:'Idle'};
 }
+/* ---------- 준상·준모 전용 주인공: 애니메이션풍(툰 셰이딩 + 검은 외곽선), 그림 시안에 맞춘 옷 색 ---------- */
+// skin ids travel in presence as numbers so friends see the same look
+const KID_SKINS = {
+  1:{id:'junsang', base:'mage',   top:['#4a1012', '#f28a1e'], band:[0.45, 1.25], legs:'#1a1416', hair:null,      blade:'#ff5a14', scale:1.08},   // 준상: 불꽃 검사 (검붉은 코트, 아래로 갈수록 불꽃 주황)
+  2:{id:'junmo',   base:'knight', top:['#1f2f86', '#f0c419'], band:[0.6, 0.68],  legs:'#121733', hair:'#141418', blade:'#8fe4ff', scale:1.0},    // 준모: 번개 검사 (남색 재킷 + 노란 단), 까까머리
+};
+const MY_SKIN = window.SRW_SKIN === 'junsang' ? 1 : window.SRW_SKIN === 'junmo' ? 2 : 0;
+const toonGrad = (() => { const t = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.LuminanceFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const kidMats = {};   // band: coat colour fades from top colour (above band[1]) to hem colour (below band[0]), in metres above the feet
+// clothes repaint: keep skin & dark texels from the palette texture, paint everything else with a top-to-bottom gradient
+function kidCloth(map, skinned, cA, cB, y0, y1){
+  const m = new THREE.MeshToonMaterial({map, gradientMap:toonGrad, skinning:skinned, emissive:new THREE.Color('#1c1820')});
+  m.onBeforeCompile = sh => {
+    sh.uniforms.cA = {value:new THREE.Color(cA)}; sh.uniforms.cB = {value:new THREE.Color(cB || cA)}; sh.uniforms.y0 = {value:y0}; sh.uniforms.y1 = {value:y1};
+    sh.vertexShader = 'varying float vKy;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vKy = (modelMatrix * vec4(transformed, 1.0)).y - modelMatrix[3].y;');   // height above the feet, after skinning
+    sh.fragmentShader = 'varying float vKy; uniform vec3 cA; uniform vec3 cB; uniform float y0; uniform float y1;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      'vec4 texelColor = texture2D(map, vUv); vec3 t = texelColor.rgb;\n' +
+      'bool skin = t.r > 0.75 && t.g > 0.55 && t.b > 0.42 && (t.r - t.b) > 0.12 && (t.r - t.g) < 0.3;\n' +
+      'bool dark = max(t.r, max(t.g, t.b)) < 0.16;\n' +
+      'if (!skin && !dark) texelColor.rgb = mix(cB, cA, smoothstep(y0, y1, vKy));\n' +
+      'diffuseColor *= texelColor;');
+  };
+  return m;
+}
+// head: dye the knight's blond crop (buzz cut) and warm up its pale skin
+function kidHead(map, skinned, hair){
+  const m = new THREE.MeshToonMaterial({map, gradientMap:toonGrad, skinning:skinned, emissive:new THREE.Color('#1c1820')});
+  if (hair) m.onBeforeCompile = sh => { sh.uniforms.hc = {value:new THREE.Color(hair)};
+    sh.fragmentShader = 'uniform vec3 hc;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      'vec4 texelColor = texture2D(map, vUv); vec3 t = texelColor.rgb;\n' +
+      'if (t.r > 0.8 && t.r < 0.925 && t.g > 0.62 && t.b < 0.62) texelColor.rgb = hc; else if (t.r > 0.9) texelColor.rgb *= vec3(0.98, 0.9, 0.84);\n' +
+      'diffuseColor *= texelColor;'); };
+  return m;
+}
+// black ink outline: back faces pushed out along the normal (works on skinned meshes too)
+const inkMat = {};
+function inkFor(skinned){ const k = skinned ? 's' : 'r'; if (!inkMat[k]){ const m = new THREE.MeshBasicMaterial({color:'#0a0710', side:THREE.BackSide, skinning:skinned});
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec3 inkN = normalize((modelViewMatrix * vec4(normal, 0.0)).xyz); gl_Position.xy += inkN.xy * 0.0055 * gl_Position.w;'); }; inkMat[k] = m; } return inkMat[k]; }
+function addInk(root){ const list = []; root.traverse(o => { if (o.isMesh && o.visible && o.material !== inkMat.s && o.material !== inkMat.r) list.push(o); });
+  for (const o of list){ let c; if (o.isSkinnedMesh){ c = new THREE.SkinnedMesh(o.geometry, inkFor(true)); c.bind(o.skeleton, o.bindMatrix); } else c = new THREE.Mesh(o.geometry, inkFor(false));
+    c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.frustumCulled = false; c.castShadow = false; o.parent.add(c); } }
+function kidModel(skin, role){
+  const K = KID_SKINS[skin], src = HERO[K.base]; if (!src) return null;
+  const root = THREE.SkeletonUtils.clone(src.scene), key = K.id;
+  const M = kidMats[key] || (kidMats[key] = {blade:new THREE.MeshToonMaterial({color:'#eef3ff', gradientMap:toonGrad, emissive:new THREE.Color(K.blade), emissiveIntensity:0.85})});
+  let hand = null;
+  root.traverse(o => {
+    if (o.name === 'handslotr' || o.name === 'handslot.r') hand = o;
+    if (ALL_GEAR.includes(o.name) || /Helmet|Hat|Cape/.test(o.name)) o.visible = o.name === '1H_Sword';
+    if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false;
+    const sk = !!o.isSkinnedMesh, map = o.material && o.material.map, mk = o.name.replace(/^(Knight|Mage)_/, '') + (sk ? 's' : '');
+    if (o.name === '1H_Sword'){ o.material = M.blade; return; }
+    if (!M[mk]) M[mk] = /Head/.test(o.name) ? kidHead(map, sk, K.hair) : kidCloth(map, sk, /Leg/.test(o.name) ? K.legs : K.top[0], /Leg/.test(o.name) ? K.legs : K.top[1], K.band[0], K.band[1]);
+    o.material = M[mk];
+  });
+  // the mage rig has no sword: borrow the knight's one-handed sword into the right hand
+  if (K.base === 'mage' && hand && HERO.knight){ const sw = HERO.knight.scene.getObjectByName('1H_Sword');
+    if (sw){ const c = new THREE.Mesh(sw.geometry, M.blade); c.name = '1H_Sword'; c.position.copy(sw.position); c.quaternion.copy(sw.quaternion); c.scale.copy(sw.scale); c.castShadow = true; hand.add(c); } }
+  addInk(root);
+  root.scale.setScalar(1.25 * K.scale);
+  const mixer = new THREE.AnimationMixer(root), acts = {};
+  for (const c of src.animations) acts[c.name] = mixer.clipAction(c);
+  const atk = acts[role === 2 ? 'Spellcast_Shoot' : '1H_Melee_Attack_Slice_Diagonal'];
+  if (atk){ atk.setLoop(THREE.LoopOnce); atk.clampWhenFinished = false; }
+  if (acts.Idle) acts.Idle.play();
+  return {root, mixer, acts, atk, cur:'Idle'};
+}
 function animHero(h, dt, moving){
   const u = h.userData, M = u.model; if (!M) return;
   const want = moving ? 'Running_A' : 'Idle';
@@ -6131,11 +6205,12 @@ function animHero(h, dt, moving){
   if (u.swing < 0.5) u.swung = false;
   M.mixer.update(dt);
 }
-function makeHero(pi, name, isMe, role){
+function makeHero(pi, name, isMe, role, skin){
   const p = POWERS[pi] || POWERS[0], t = TIERS[p.t];
   const g = new THREE.Group();
   const body = new THREE.Group(); g.add(body);
-  const model = HERO.ready ? heroModel(role >= 0 && role <= 2 ? role : 0, p.c) : null;
+  const rr = role >= 0 && role <= 2 ? role : 0;
+  const model = HERO.ready ? ((KID_SKINS[skin] && kidModel(skin, rr)) || heroModel(rr, p.c)) : null;
   const prim = new THREE.Group(); body.add(prim);
   if (model){ body.add(model.root); prim.visible = false; }
   const _body = body; { const body = prim;
@@ -6621,7 +6696,7 @@ function enterGame(){
 }
 function rebuildHero(){
   if (G.hero) scene.remove(G.hero);
-  G.hero = shad(makeHero(save.power, save.name, true, save.role), true, false); scene.add(G.hero); G.heroRole = save.role;
+  G.hero = shad(makeHero(save.power, save.name, true, save.role, MY_SKIN), true, false); scene.add(G.hero); G.heroRole = save.role;
 }
 function switchWorld(wi, first){
   G.world = wi; G.js = Date.now(); G.enterT = performance.now();
@@ -7400,10 +7475,10 @@ function readOthers(dt){
     let o = G.others.get(p.peer);
     const pw = clamp(Math.floor(num(pr.p,0)), 0, POWERS.length-1);
     const name = typeof pr.n === 'string' ? pr.n.slice(0,10) : '친구';
-    const rl = clamp(Math.floor(num(pr.rl, 0)), 0, 2);
-    if (!o || o.pw !== pw || o.name !== name || o.rl !== rl){
+    const rl = clamp(Math.floor(num(pr.rl, 0)), 0, 2), sk = KID_SKINS[num(pr.sk, 0)] ? num(pr.sk, 0) : 0;
+    if (!o || o.pw !== pw || o.name !== name || o.rl !== rl || o.sk !== sk){
       if (o) scene.remove(o.mesh);
-      o = {peer:p.peer, pw, name, rl, mesh:shad(makeHero(pw, name, false, rl), true, false), x:num(pr.x)/10, z:num(pr.z)/10, y:0, ry:0, lastAtk:null, pr};
+      o = {peer:p.peer, pw, name, rl, sk, mesh:shad(makeHero(pw, name, false, rl, sk), true, false), x:num(pr.x)/10, z:num(pr.z)/10, y:0, ry:0, lastAtk:null, pr};
       scene.add(o.mesh); G.others.set(p.peer, o);
     }
     o.pr = pr;
@@ -7607,7 +7682,7 @@ function sendPresence(force){
     for (const k in G.d){ if (live.has(k) && n < 30){ d[k] = Math.round(G.d[k]); n++; } }
     const sl = []; G.slowMap.forEach((t,id) => { if (t > now && sl.length < 25) sl.push(id); });
     Object.assign(pr, {n:save.name, w:G.world, js:G.js, x:Math.round(G.me.x*10), z:Math.round(G.me.z*10), y:Math.round(G.me.y*10), r:Math.round(G.me.ry*100),
-      p:save.power, rl:save.role, l:save.lvl, hp:Math.round(G.me.hp/maxHp()*100), dead:G.me.dead>0?1:0, a:G.lastAtk, d, sl});
+      p:save.power, rl:save.role, sk:MY_SKIN, l:save.lvl, hp:Math.round(G.me.hp/maxHp()*100), dead:G.me.dead>0?1:0, a:G.lastAtk, d, sl});
     if (G.isHost){
       pr.m = [...G.mobs.values()].sort((a,b) => (MOBS[b.t].st?1:0) - (MOBS[a.t].st?1:0)).slice(0,30).map(m => m.hunt ? [m.id, m.t, Math.round(m.x*10), Math.round(m.z*10), Math.ceil(m.hp), 1] : [m.id, m.t, Math.round(m.x*10), Math.round(m.z*10), Math.ceil(m.hp)]);
       pr.wv = [G.waveN, Math.ceil(G.waveT)];
@@ -8251,15 +8326,34 @@ requestAnimationFrame(tick);
     connected(){ return ready; }, onConnection(fn){ setTimeout(() => fn(ready)); return () => {}; },
   };
   let gameStarted = false;
+  // 준상·준모 캐릭터 그림: 서버(가족만 읽기 가능)에서 받아 와서 왼쪽 위 얼굴과 첫 소개 카드로 보여줘요
+  async function showPortrait(id){
+    if (!id) return;
+    try {
+      const { data } = await sb.from('portraits').select('title,img').eq('id', id).maybeSingle();
+      if (!data || !/^data:image\/(jpeg|png|webp);base64,/.test(data.img)) return;
+      const av = document.createElement('div'); av.style.backgroundImage = 'url("' + data.img + '")'; av.title = data.title; av.className = 'portrait-av';   // zoomed in on the face
+      const tl = document.querySelector('#hud .tl'); if (tl){ tl.prepend(av); tl.classList.add('has-av'); }
+      if (sessionStorage.getItem('srw-intro-' + id)) return; sessionStorage.setItem('srw-intro-' + id, '1');
+      const card = document.createElement('div'); card.className = 'portrait-card';
+      const im = document.createElement('img'); im.src = data.img; im.alt = data.title;
+      const t = document.createElement('b'); t.textContent = (id === 'junsang' ? '🔥 ' : '⚡ ') + data.title;
+      card.append(im, t); document.body.append(card);
+      const close = () => { card.classList.add('out'); setTimeout(() => card.remove(), 400); };
+      card.onclick = close; setTimeout(close, 4500);
+    } catch(e){}
+  }
   async function startGame(name){
     if (gameStarted) return; gameStarted = true;
     await openChannel();
     window.claude = { use: async n => n === 'room' ? room : null };
     window.SRW_FAMILY = !isGuest;
     window.SRW_FREE_RESET = !!(user && user.email === 'jun@sword-roulette.game');
+    window.SRW_SKIN = user && user.email === 'jun@sword-roulette.game' ? 'junsang' : user && user.email === 'justin@sword-roulette.game' ? 'junmo' : '';   // 준상·준모 전용 캐릭터
     const s = document.createElement('script'); s.textContent = document.getElementById('gameSrc').textContent; document.body.append(s);
     try { if (!save.name || isGuest) { save.name = name; } $('#nameIn').value = save.name || name; if (isGuest){ $('#nameIn').readOnly = true; $('#nameIn').title = '게스트는 가입한 닉네임을 써요'; } } catch(e){}
     setupCorner();
+    if (!isGuest) showPortrait(window.SRW_SKIN);
     // mirror saves to the cloud so progress follows the member to any device
     let t = null; const local = window.persist;
     window.persist = function(){ local(); clearTimeout(t); t = setTimeout(() => sb.from('saves').upsert({user_id:user.id, data:save, updated_at:new Date().toISOString()}).then(()=>{}), 1500); };
