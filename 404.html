@@ -67,6 +67,9 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 .pw{font-size:13px;color:var(--dim)}
 .gem{font-family:var(--display);color:#d9a8ff;font-size:20px;font-variant-numeric:tabular-nums}
 .gem::before{content:"";display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-1px;transform:rotate(45deg);background:linear-gradient(135deg,#f6e0ff,#b46bff 55%,#6a28c8);box-shadow:0 0 8px #b46bff99}
+.sec{font-family:var(--display);font-size:15px;padding:2px 8px;border-radius:8px;background:#b46bff22;border:1px solid #b46bff;color:#e2c6ff}
+.secret-win{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;min-width:min(86vw,420px);max-width:92vw;padding:22px 26px;border-radius:20px;text-align:center;background:radial-gradient(circle at 50% 0,#3a1f6acc,#0d0820ee);border:2px solid #c99bff;box-shadow:0 0 40px #b46bff88;color:#fff;font-family:var(--display);animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+.secret-win .sbig{font-size:56px;line-height:1.1}.secret-win h3{margin:6px 0 4px;font-size:24px}.secret-win p{margin:4px 0;font-size:17px;color:#e8dcff;font-family:inherit}.secret-win button{margin-top:12px}
 .wpn{font-family:var(--display);font-size:15px;padding:2px 8px;border-radius:8px;background:#ffb02022;border:1px solid #ffb020;color:#ffd98a}
 .forge{background:linear-gradient(90deg,#3a2418,#4a2a1e);border:2px solid #ffb02066;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .forge .fh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
@@ -182,7 +185,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
     <div class="row"><span class="tierbadge" id="hTier" style="font-size:12px;padding:2px 8px">일반</span><span class="pw" id="hPower">불꽃</span></div>
     <div class="row"><div class="bar"><i id="hHp" style="background:var(--hp)"></i><b id="hHpT"></b></div></div>
     <div class="row"><div class="bar" style="height:8px"><i id="hXp" style="background:var(--xp)"></i></div></div>
-    <div class="row"><span class="gold" id="hGold">0 골드</span><span class="gem" id="hGem">0</span><span class="wpn" id="hWpn" hidden>⚔️ +0</span></div>
+    <div class="row"><span class="gold" id="hGold">0 골드</span><span class="gem" id="hGem">0</span><span class="wpn" id="hWpn" hidden>⚔️ +0</span><span class="sec" id="hSec" hidden>🔮 0/7</span></div>
     <div class="buff" id="hBuff" hidden></div>
   </div>
   <div class="tc">
@@ -294,6 +297,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 </div>
 
 <div class="toast" id="toast" hidden></div>
+<div class="secret-win" id="secretWin" hidden><div class="sbig" id="secretE">🔮</div><div style="color:#d9b8ff;font-size:15px">✨ 비밀의 방을 찾았어요! ✨</div><h3 id="secretN"></h3><p id="secretD"></p><p id="secretC" style="font-size:14px;color:#bba8e0"></p><button class="big" id="secretOk">좋아요!</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -5526,6 +5530,19 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && t
 if (!Array.isArray(save.skills) || save.skills.length !== 15) save.skills = [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
 if (!Array.isArray(save.slots)) save.slots = [0];
 while (save.slots.length < NSLOT) save.slots.push(-1); save.slots.length = NSLOT;
+/* ---------- secret rooms: one hidden room per stage; touching its crystal gives a special ability for good ---------- */
+// x,z = room centre, ry = turn (the hidden door is on the room's local +z side)
+const SECRETS = [
+  {n:'반딧불 요정', e:'🧚', c:'#b6ff6a', d:'작은 요정이 옆에서 날아다니며 가까운 적을 콕콕 쏴요', x:46,  z:44,  ry:-Math.PI/2},  // 어두운 숲
+  {n:'황금 등불',   e:'🏮', c:'#ffd23f', d:'몬스터를 잡으면 골드를 40% 더 받아요',               x:-46, z:46,  ry:Math.PI/2},   // 등불 거리
+  {n:'수정 갑옷',   e:'💠', c:'#c77dff', d:'받는 피해가 20% 줄어요',                            x:46,  z:-46, ry:0},           // 미궁 성
+  {n:'용사의 심장', e:'❤️', c:'#ff5d7a', d:'최대 체력이 30% 늘어나요',                          x:-46, z:28,  ry:Math.PI/2},   // 성채 공략
+  {n:'서리 손길',   e:'❄️', c:'#9fe8ff', d:'내 공격에 맞은 적이 느려져요',                       x:-44, z:-46, ry:0},           // 얼음 동굴
+  {n:'불사조 깃털', e:'🪶', c:'#ff8a2a', d:'쓰러질 때 다시 살아나요 (90초에 한 번)',              x:48,  z:-12, ry:-Math.PI/2},  // 불꽃 거리
+  {n:'별의 날개',   e:'⭐', c:'#fff0a0', d:'공격력 +20% · 기술 대기시간 -15%',                   x:-48, z:4,   ry:Math.PI/2},   // 천공 미궁
+];
+if (!Array.isArray(save.secret)) save.secret = [];
+function hasSecret(i){ return save.secret.includes(i); }
 let saveTimer = 0;
 function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e) {} }
 const xpNeed = l => 40 + l*30 + Math.floor(l*l*2);
@@ -5535,7 +5552,7 @@ const ROLES = [
   {n:'힐러', e:'💚', c:'#5ff0a0', d:'주변 가족 체력을 계속 채워줘요 · 공격력 -25%', atk:0.75, hp:1, def:1},
 ];
 const myRole = () => ROLES[save.role] || ROLES[0];
-const maxHp = () => Math.round((100 + (save.lvl-1)*22) * (save.role >= 0 && save.role <= 2 ? myRole().hp : 1));
+const maxHp = () => Math.round((100 + (save.lvl-1)*22) * (save.role >= 0 && save.role <= 2 ? myRole().hp : 1) * (hasSecret(3) ? 1.3 : 1));
 
 /* ================= ROOM (multiplayer) ================= */
 let room = null, roomDead = false, myPeer = null;
@@ -6309,6 +6326,88 @@ function makeMob(t){
 let worldGroup = null;
 function seeded(seed){ let s = seed; return () => (s = (s*16807) % 2147483647) / 2147483647; }
 const glowMat = (c, o=1) => mat(c, {basic:1, p:{transparent:o<1, opacity:o, fog:false}});
+/* ---------- secret room: a small walled room in a far corner; one wall panel is fake (you can walk through it) ---------- */
+let SR = null;   // {wi, x, z, ry, cx, cz, roof, gem, ring, near, door:[x,z], sparkT}
+function buildSecretRoom(wi){
+  SR = null; const S = SECRETS[wi]; if (!S) return;
+  const W = WORLDS[wi], co = Math.cos(S.ry), si = Math.sin(S.ry);
+  const toW = (lx, lz) => [S.x + co*lx + si*lz, S.z - si*lx + co*lz];
+  // clear the decorations and obstacles that happen to stand where the room goes
+  const inRoom = (x, z, pad) => { const dx = x - S.x, dz = z - S.z; return Math.abs(co*dx - si*dz) < 6.5 + pad && Math.abs(si*dx + co*dz) < 6.5 + pad; };
+  [...worldGroup.children].forEach(o => { if (o.position.y < 10 && (o.position.x || o.position.z) && inRoom(o.position.x, o.position.z, 1.5)) worldGroup.remove(o); });
+  SOLIDS = SOLIDS.filter(c => !inRoom(c.x, c.z, (c.r || Math.max(c.hw, c.hd)) + 1));
+  const g = new THREE.Group(); g.position.set(S.x, 0, S.z); g.rotation.y = S.ry; worldGroup.add(g);
+  const wallC = W.deco === 'castle' ? (W.door ? '#3a3070' : '#4a2a18') : W.deco === 'town' ? '#4a3328' : W.deco === 'siege' ? '#5c5866' : shade(W.wall, 1.8);
+  const wm = mat(wallC), H = 4.2, T = 1, A = 6;   // A = half width to the wall middle
+  const wall = (lx, lz, w, d, solid=true) => { g.add(mesh(G_BOX, wm, w, H, d, lx, H/2, lz)); if (solid){ const [x,z] = toW(lx, lz); SOLIDS.push({x, z, hw:w/2, hd:d/2, ry:S.ry}); } };
+  wall(0, -A, A*2+T, T); wall(-A, 0, T, A*2+T); wall(A, 0, T, A*2+T);
+  // front wall (+z): two real pieces and a fake one in the middle, same look but you can walk through it
+  wall(-3.75, A, 4.5, T); wall(3.75, A, 4.5, T);
+  const fake = mesh(G_BOX, mat(shade(wallC, 0.93)), 3, H, T*0.9, 0, H/2, A); g.add(fake);
+  // tiny cracks of light on the fake panel (hard to spot unless you look closely)
+  for (const [x,y,r] of [[-0.6,1.1,0.5],[0.4,2.2,-0.7],[0.1,3.2,0.3]]){ const c = mesh(G_BOX, glowMat(S.c, 0.55), 0.06, 0.9, 0.06, x, y, A + T*0.46); c.rotation.z = r; g.add(c); }
+  // trims & roof (the roof hides the room from above and fades away when you are inside)
+  const trim = mat(shade(wallC, 0.7));
+  for (const [x,z,w,d] of [[0,-A,A*2+T+0.3,T+0.3],[0,A,A*2+T+0.3,T+0.3],[-A,0,T+0.3,A*2+T+0.3],[A,0,T+0.3,A*2+T+0.3]]) g.add(mesh(G_BOX, trim, w, 0.35, d, x, H+0.17, z));
+  const roofM = new THREE.MeshLambertMaterial({color:shade(wallC, 0.8), transparent:true, opacity:1});
+  const roof = mesh(G_BOX, roofM, A*2+T+0.6, 0.5, A*2+T+0.6, 0, H+0.5, 0); g.add(roof);
+  // inside: dark floor, glowing magic circle, altar with the floating crystal, treasure piles
+  g.add(mesh(G_BOX, mat('#1a1428'), A*2-T, 0.06, A*2-T, 0, 0.04, 0));
+  const ring = mesh(G_RING, glowMat(S.c, 0.7), 3.2, 3.2, 1, 0, 0.09, 0); ring.rotation.x = -Math.PI/2; g.add(ring);
+  const ring2 = mesh(G_RING, glowMat(S.c, 0.4), 2.2, 2.2, 1, 0, 0.1, 0); ring2.rotation.x = -Math.PI/2; g.add(ring2);
+  g.add(mesh(G_CYL, mat('#3a3448'), 0.9, 1.1, 0.9, 0, 0.55, 0), mesh(G_CYL, mat('#4c4560'), 1.1, 0.2, 1.1, 0, 1.15, 0));
+  const got = hasSecret(wi);
+  const gem = mesh(G_GEM, glowMat(S.c, got ? 0.35 : 1), 0.7, 1.0, 0.7, 0, 2.4, 0); g.add(gem);
+  const halo = mesh(G_SPHERE, glowMat(S.c, got ? 0.06 : 0.16), 1.6, 1.6, 1.6, 0, 2.4, 0); g.add(halo);
+  for (const [x,z] of [[-4,-4],[4,-4],[-4,3.5],[4,3.5]]){ g.add(mesh(G_CYL, mat('#2a2630'), 0.25, 1.6, 0.25, x, 0.8, z), mesh(G_SPHERE, glowMat(S.c), 0.3, 0.4, 0.3, x, 1.8, z)); }
+  for (const [x,z] of [[-3.6,-1],[3.6,-1.2]]){ const b = mesh(G_BOX, mat('#6a4020'), 1.4, 0.9, 0.9, x, 0.45, z); g.add(b); g.add(mesh(G_BOX, mat('#ffd23f'), 1.45, 0.15, 0.95, x, 0.85, z)); for (let k=0;k<5;k++) g.add(mesh(G_CYL, mat('#ffd23f'), 0.22, 0.06, 0.22, x + rnd(-0.6,0.6), 0.03, z + 0.9 + rnd(-0.3,0.3))); }
+  SR = {wi, S, roof, gem, halo, ring, door:toW(0, A + 1.5), near:false, sparkT:0, inside:false};
+}
+function secretWorldToLocal(x, z){ const S = SR.S, co = Math.cos(S.ry), si = Math.sin(S.ry), dx = x - S.x, dz = z - S.z; return [co*dx - si*dz, si*dx + co*dz]; }
+let fairy = null, fairyT = 0;
+function updateSecret(dt){
+  if (G.phoenixT > 0) G.phoenixT -= dt;
+  const me = G.me;
+  // the forest fairy companion
+  if (hasSecret(0) && !me.dead){
+    if (!fairy){ fairy = new THREE.Group(); fairy.add(mesh(G_SPHERE, glowMat('#eaffc0'), 0.22, 0.22, 0.22), mesh(G_SPHERE, glowMat('#b6ff6a', 0.3), 0.6, 0.6, 0.6)); scene.add(fairy); }
+    fairy.visible = true; const t = performance.now()/1000;
+    fairy.position.set(me.x + Math.cos(t*2.2)*1.6, me.y + 2.4 + Math.sin(t*5)*0.25, me.z + Math.sin(t*2.2)*1.6);
+    fairyT -= dt;
+    if (fairyT <= 0){
+      let best = null, bd = 11; G.mobs.forEach(m => { if (!mobAlive(m)) return; const d = Math.hypot(m.x-me.x, m.z-me.z); if (d < bd){ bd = d; best = m; } });
+      if (best){ fairyT = 1.2; const fp = fairy.position, hy = (MOBS[best.t].fly ? 2 : 0) + 1;
+        for (let k=1;k<=6;k++){ const f = k/6; glowDot(fp.x + (best.x-fp.x)*f, fp.y + (hy-fp.y)*f, fp.z + (best.z-fp.z)*f, '#b6ff6a', 0.7, 0, 0, 0, 0.22); }
+        hitMob(best, 10*powerMult(0, 1), save.power); } else fairyT = 0.3;
+    }
+  } else if (fairy) fairy.visible = false;
+  if (!SR || SR.wi !== G.world || !G.on) return;
+  const S = SR.S, [lx, lz] = secretWorldToLocal(me.x, me.z), t = performance.now()/1000;
+  SR.gem.rotation.y += dt*1.8; SR.gem.position.y = 2.4 + Math.sin(t*2)*0.2; SR.ring.rotation.z += dt*0.6;
+  // roof fades when you walk in
+  const inside = Math.abs(lx) < 6 && Math.abs(lz) < 6.6;
+  const op = SR.roof.material.opacity, to = inside ? 0 : 1; SR.roof.material.opacity = op + (to - op)*Math.min(1, dt*6); SR.roof.visible = SR.roof.material.opacity > 0.03;
+  if (inside && !SR.inside && !hasSecret(SR.wi)) toast('😮 벽을 통과했어요! 비밀의 방이에요!', S.c, 2000);
+  SR.inside = inside;
+  // a hint when you get close: sparkles leak through the fake wall
+  const dd = Math.hypot(me.x - SR.door[0], me.z - SR.door[1]);
+  if (!hasSecret(SR.wi)){
+    if (dd < 18 && (SR.sparkT -= dt) <= 0){ SR.sparkT = 0.25; glowDot(SR.door[0] + rnd(-1.2,1.2), rnd(0.5,3.5), SR.door[1] + rnd(-1.2,1.2), S.c, 0.5, rnd(-0.3,0.3), 0.6, rnd(-0.3,0.3), 1.2); }
+    if (dd < 12 && !SR.near){ SR.near = true; toast('✨ 어디선가 신비한 기운이 느껴져요…', S.c, 2200); beep(1320, 0.12, 0.03); setTimeout(()=>beep(1760, 0.15, 0.025), 140); }
+  }
+  // touch the crystal
+  if (inside && Math.hypot(lx, lz) < 1.9 && !me.dead && !hasSecret(SR.wi)) claimSecret(SR.wi);
+}
+function claimSecret(i){
+  const S = SECRETS[i]; save.secret.push(i); persist(); updateHud(true);
+  sfx.levelup(); setTimeout(()=>sfx.levelup(), 350); shake(0.4, 0.3);
+  burst(G.me.x, 2, G.me.z, S.c, 40, 1.8); burst(G.me.x, 2, G.me.z, '#ffffff', 20, 1.2);
+  if (SR && SR.wi === i){ SR.gem.material = glowMat(S.c, 0.35); SR.halo.material = glowMat(S.c, 0.06); }
+  $('#secretE').textContent = S.e; $('#secretN').textContent = S.n; $('#secretN').style.color = S.c; $('#secretD').textContent = S.d;
+  $('#secretC').textContent = `찾은 비밀의 방: ${save.secret.length} / ${SECRETS.length}` + (save.secret.length >= SECRETS.length ? ' — 전부 찾았어요! 🎉' : ' · 다른 스테이지에도 숨어 있어요');
+  $('#secretWin').hidden = false;
+}
+$('#secretOk').onclick = () => { $('#secretWin').hidden = true; };
 function buildWorld(wi){
   const W = WORLDS[wi];
   if (worldGroup){ scene.remove(worldGroup); }
@@ -6493,6 +6592,7 @@ function buildWorld(wi){
     }
     for (let i=0;i<40;i++) add(mesh(G_SPHERE, glowMat(R()<0.5 ? '#c77dff' : '#ff9ad5'), 0.2,0.2,0.2, (R()*2-1)*HALF, 2+R()*20, (R()*2-1)*HALF));
   }
+  buildSecretRoom(wi);
   if (!W.siege){ const pad = mesh(G_CIRCLE, mat('#ffffff', {basic:1, p:{transparent:true, opacity:0.14}}), 5, 5, 1, 0, 0.06, 0); pad.rotation.x = -Math.PI/2; add(pad); }
   worldGroup.children.forEach(o => { if (o.position.y < 10) shad(o); });
 }
@@ -6754,7 +6854,7 @@ $('#bResetNo').onclick = () => { $('#pReset').hidden = true; };
 $('#bResetYes').onclick = () => {
   if (!FREE_RESET && (save.resets|0) >= MAX_RESETS) return;
   const keepName = save.name, keepAim = save.autoAim, used = (save.resets|0) + 1;
-  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, gem:0, wpn:0, wpnLuck:0, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
+  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, gem:0, wpn:0, wpnLuck:0, secret:[], skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
   persist();
   $('#pReset').hidden = true; G.on = false; $('#hud').hidden = true; $('#dead').hidden = true;
   G.mobs.forEach(m=>scene.remove(m.mesh)); G.mobs.clear();
@@ -6874,7 +6974,7 @@ const BUFFS = [
 const BUFF_TIME = 30;
 const buffOn = k => G.buff && G.buff.k === k && G.buff.t > 0;
 function giveBuff(){ const b = BUFFS[Math.floor(Math.random()*BUFFS.length)]; G.buff = {k:b.k, n:b.n, t:BUFF_TIME}; setTimeout(()=>toast('랜덤 버프! ' + b.n + ' (30초)', '#58d3ff', 2200), 1900); }
-function powerMult(si, lv){ return (buffOn('atk') ? 1.5 : 1) * (G.me.focusT > 0 ? 1.5 : 1) * (G.me.giantT > 0 ? 1.4 : 1) * (G.me.esperT > 0 ? 1.6 : 1) * (save.role >= 0 ? myRole().atk : 1) * TIERS[POWERS[save.power].t].m * (1 + 0.08*(save.lvl-1)) * (1 + 0.22*((lv||save.skills[si])-1)) * wpnMult(); }
+function powerMult(si, lv){ return (buffOn('atk') ? 1.5 : 1) * (G.me.focusT > 0 ? 1.5 : 1) * (G.me.giantT > 0 ? 1.4 : 1) * (G.me.esperT > 0 ? 1.6 : 1) * (save.role >= 0 ? myRole().atk : 1) * TIERS[POWERS[save.power].t].m * (1 + 0.08*(save.lvl-1)) * (1 + 0.22*((lv||save.skills[si])-1)) * wpnMult() * (hasSecret(6) ? 1.2 : 1); }
 function mobAlive(m){ return !m.gone && displayHp(m) > 0; }
 function sumD(id){
   let s = G.d[id] || 0;
@@ -6891,6 +6991,7 @@ function hitMob(m, dmg, pw, x, y, z){
   if (P.tr === 'burn') dmg = Math.round(dmg*1.12);
   G.d[m.id] = (G.d[m.id]||0) + dmg; sfx.hit(!!MOBS[m.t].boss || dmg >= MOBS[m.t].hp*0.08);
   if (P.tr === 'slow') G.slowMap.set(m.id, performance.now()+2500);
+  else if (hasSecret(4)) G.slowMap.set(m.id, Math.max(G.slowMap.get(m.id)||0, performance.now()+1500));
   if (P.tr === 'heal' && !G.me.dead) G.me.hp = Math.min(maxHp(), G.me.hp + dmg*0.03 + 0.5);
   const M = MOBS[m.t];
   const dead = displayHp(m) <= 0, hy = (M.fly?2:0) + M.r;
@@ -7049,7 +7150,7 @@ function castSlot(i, aimAt){
   if (!G.on || G.me.dead) return;
   const si = save.slots[i]; if (si < 0 || !save.skills[si]) return;
   if (G.cds[si] > 0) return;
-  G.cds[si] = SK(si).cd * (buffOn('cd') || G.me.focusT > 0 ? 0.6 : 1);
+  G.cds[si] = SK(si).cd * (buffOn('cd') || G.me.focusT > 0 ? 0.6 : 1) * (hasSecret(6) ? 0.85 : 1);
   updateAim();
   if (aimAt){ G.aim.x = aimAt.x; G.aim.z = aimAt.z; }
   const origin = {x:G.me.x, z:G.me.z};
@@ -7257,7 +7358,7 @@ $('#bForge').onclick = () => {
 /* ================= REWARDS ================= */
 function reward(t, x, z){
   const M = MOBS[t];
-  const gold = Math.round(M.gold * rnd(0.85, 1.15) * (buffOn('gold') ? 2 : 1) * underdog().g);
+  const gold = Math.round(M.gold * rnd(0.85, 1.15) * (buffOn('gold') ? 2 : 1) * underdog().g * (hasSecret(1) ? 1.4 : 1));
   save.gold += gold; addXp(M.xp);
   const n = M.boss ? 25 : 3;
   for (let i=0;i<n;i++){
@@ -7660,6 +7761,7 @@ function tick(now){
   updateMobs(sdt, now);
   siegeLocal(dt);
   updateCombat(sdt);
+  updateSecret(sdt);
   updateCamera(dt);
   sun.position.set(G.me.x + 25, 60, G.me.z + 18); sun.target.position.set(G.me.x, 0, G.me.z); updateLook(dt);
   updateNums(dt);
@@ -7740,7 +7842,9 @@ function damageMe(n){
   if (me.shield > 0) n *= 0.25;
   if (buffOn('shield')) n *= 0.5;
   n *= myRole().def; if (G.me.giantT > 0) n *= 0.5; if (G.me.steelT > 0) n *= 0.15;
-  me.hp -= n; me.hurtT = 0; if (n > 0.5){ sfx.hurt(); hurtFlash(); }
+  if (hasSecret(2)) n *= 0.8;
+  me.hp -= n;
+  if (me.hp <= 0 && hasSecret(5) && !(G.phoenixT > 0)){ G.phoenixT = 90; me.hp = maxHp()*0.5; me.shield = Math.max(me.shield, 2); burst(me.x, 1.5, me.z, '#ff8a2a', 30, 1.6); sfx.levelup(); toast('🪶 불사조 깃털! 다시 일어났어요!', '#ffb070', 2200); } me.hurtT = 0; if (n > 0.5){ sfx.hurt(); hurtFlash(); }
   if (me.hp <= 0){ me.hp = 0; me.dead = isSiege() ? respawnWait() : 3; $('#dead').hidden = false;
     deathPenalty(); G.hero.visible = false; burst(me.x, 1, me.z, POWERS[save.power].c, 16, 1); }
 }
@@ -7875,7 +7979,7 @@ function updateHud(force){
   $('#hHp').style.width = (G.me.hp/mh*100) + '%'; $('#hHpT').textContent = `${Math.ceil(G.me.hp)} / ${mh}`;
   $('#hXp').style.width = (save.xp/xpNeed(save.lvl)*100) + '%';
   $('#hGold').textContent = fmt(save.gold) + ' 골드';
-  $('#hGem').textContent = fmt(save.gem|0); $('#hWpn').hidden = !wpnLv(); $('#hWpn').textContent = '⚔️ +' + wpnLv();
+  $('#hGem').textContent = fmt(save.gem|0); $('#hWpn').hidden = !wpnLv(); $('#hWpn').textContent = '⚔️ +' + wpnLv(); $('#hSec').hidden = !save.secret.length; $('#hSec').textContent = '🔮 ' + save.secret.length + '/' + SECRETS.length;
   const hb = $('#hBuff'); if (G.buff && G.buff.t > 0){ hb.hidden = false; hb.textContent = `${G.buff.n} · ${Math.ceil(G.buff.t)}초`; } else hb.hidden = true;
   // boss
   let boss = null; G.mobs.forEach(m => { if (MOBS[m.t].boss && !m.gone) boss = m; });
