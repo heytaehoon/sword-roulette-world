@@ -5576,7 +5576,7 @@ const ROLES = [
   {n:'힐러', e:'💚', c:'#5ff0a0', d:'주변 가족 체력을 계속 채워줘요 · 공격력 -25%', atk:0.75, hp:1, def:1},
 ];
 const myRole = () => ROLES[save.role] || ROLES[0];
-const maxHp = () => Math.round((100 + (save.lvl-1)*22) * (save.role >= 0 && save.role <= 2 ? myRole().hp : 1) * (hasSecret(3) ? 1.3 : 1));
+const maxHp = () => Math.round((100 + (save.lvl-1)*22) * (save.role >= 0 && save.role <= 2 ? myRole().hp : 1) * (hasSecret(3) ? 1.3 : 1) * (window.SRW_DAD === true ? 3 : 1));
 
 /* ================= ROOM (multiplayer) ================= */
 let room = null, roomDead = false, myPeer = null;
@@ -6676,6 +6676,7 @@ function enterGame(){
   if (save.lvl < WORLDS[G.world].lv) G.world = 0;
   switchWorld(G.world, true);
   rebuildHero(); renderSlots(); updateHud(true); checkFreeSpin();
+  if (DAD) setTimeout(()=>toast('💪 아빠 파워! 공격 ×3 · 체력 ×3 · 받는 피해 절반 · 기술 더 빨리', '#ffd23f', 3500), 1200);
   if (!roomOn()) setTimeout(()=>{ if (!roomOn()) toast('혼자 모드 (친구와 하려면 같은 링크로 들어와요)', '#aaa3cf', 3500); }, 2500);
 }
 function rebuildHero(){
@@ -7032,7 +7033,7 @@ const BUFFS = [
 const BUFF_TIME = 30;
 const buffOn = k => G.buff && G.buff.k === k && G.buff.t > 0;
 function giveBuff(){ const b = BUFFS[Math.floor(Math.random()*BUFFS.length)]; G.buff = {k:b.k, n:b.n, t:BUFF_TIME}; setTimeout(()=>toast('랜덤 버프! ' + b.n + ' (30초)', '#58d3ff', 2200), 1900); }
-function powerMult(si, lv){ return (buffOn('atk') ? 1.5 : 1) * (G.me.focusT > 0 ? 1.5 : 1) * (G.me.giantT > 0 ? 1.4 : 1) * (G.me.esperT > 0 ? 1.6 : 1) * (save.role >= 0 ? myRole().atk : 1) * TIERS[POWERS[save.power].t].m * (1 + 0.08*(save.lvl-1)) * (1 + 0.22*((lv||save.skills[si])-1)) * wpnMult() * (hasSecret(6) ? 1.2 : 1); }
+function powerMult(si, lv){ return (buffOn('atk') ? 1.5 : 1) * (G.me.focusT > 0 ? 1.5 : 1) * (G.me.giantT > 0 ? 1.4 : 1) * (G.me.esperT > 0 ? 1.6 : 1) * (save.role >= 0 ? myRole().atk : 1) * TIERS[POWERS[save.power].t].m * (1 + 0.08*(save.lvl-1)) * (1 + 0.22*((lv||save.skills[si])-1)) * wpnMult() * (hasSecret(6) ? 1.2 : 1) * (DAD ? 3 : 1); }
 function mobAlive(m){ return !m.gone && displayHp(m) > 0; }
 function sumD(id){
   let s = G.d[id] || 0;
@@ -7208,7 +7209,7 @@ function castSlot(i, aimAt){
   if (!G.on || G.me.dead) return;
   const si = save.slots[i]; if (si < 0 || !save.skills[si]) return;
   if (G.cds[si] > 0) return;
-  G.cds[si] = SK(si).cd * (buffOn('cd') || G.me.focusT > 0 ? 0.6 : 1) * (hasSecret(6) ? 0.85 : 1);
+  G.cds[si] = SK(si).cd * (buffOn('cd') || G.me.focusT > 0 ? 0.6 : 1) * (hasSecret(6) ? 0.85 : 1) * (DAD ? 0.6 : 1);
   updateAim();
   if (aimAt){ G.aim.x = aimAt.x; G.aim.z = aimAt.z; }
   const origin = {x:G.me.x, z:G.me.z};
@@ -7366,6 +7367,7 @@ if (!Number.isFinite(save.wpnLuck)) save.wpnLuck = 0;
 function wpnLv(){ return clamp(save.wpn|0, 0, WPN_MAX); }
 function wpnMult(){ return 1 + WPN_ATK * wpnLv(); }
 const FAMILY_FORGE = 15;
+const DAD = window.SRW_DAD === true;   // 아빠(태훈) 계정은 늘 세게: 공격 ×3, 체력 ×3, 받는 피해 -50%, 대기시간 -40%
 function forgeChance(){ const L = wpnLv(); return L >= WPN_MAX ? 0 : Math.min(100, WPN_CHANCE[L] + (save.wpnLuck|0) + (window.SRW_FAMILY === true ? FAMILY_FORGE : 0)); }
 let forging = false;
 function renderForge(){
@@ -8442,6 +8444,7 @@ function damageMe(n){
   if (buffOn('shield')) n *= 0.5;
   n *= myRole().def * compGuard(); if (G.me.giantT > 0) n *= 0.5; if (G.me.steelT > 0) n *= 0.15;
   if (hasSecret(2)) n *= 0.8;
+  if (DAD) n *= 0.5;
   me.hp -= n;
   if (me.hp <= 0 && hasSecret(5) && !(G.phoenixT > 0)){ G.phoenixT = 90; me.hp = maxHp()*0.5; me.shield = Math.max(me.shield, 2); burst(me.x, 1.5, me.z, '#ff8a2a', 30, 1.6); sfx.levelup(); toast('🪶 불사조 깃털! 다시 일어났어요!', '#ffb070', 2200); } me.hurtT = 0; if (n > 0.5){ sfx.hurt(); hurtFlash(); }
   if (me.hp <= 0) compSave();
@@ -8870,6 +8873,7 @@ requestAnimationFrame(tick);
     window.claude = { use: async n => n === 'room' ? room : null };
     window.SRW_FAMILY = !isGuest;
     window.SRW_FREE_RESET = !!(user && user.email === 'jun@sword-roulette.game');
+    window.SRW_DAD = !!(user && user.email === 'taehoon@sword-roulette.game');
     const s = document.createElement('script'); s.textContent = document.getElementById('gameSrc').textContent; document.body.append(s);
     try { if (!save.name || isGuest) { save.name = name; } $('#nameIn').value = save.name || name; if (isGuest){ $('#nameIn').readOnly = true; $('#nameIn').title = '게스트는 가입한 닉네임을 써요'; } } catch(e){}
     setupCorner();
