@@ -74,6 +74,14 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 .forge{background:linear-gradient(90deg,#3a2418,#4a2a1e);border:2px solid #ffb02066;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .forge .fh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .forge .ft{font-family:var(--display);font-size:22px;color:#ffd98a}
+.compbox{background:linear-gradient(90deg,#16283a,#1e2a48);border:2px solid #7aa2ff66;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.compbox .fh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.compbox .ft{font-family:var(--display);font-size:22px;color:#bcd2ff}
+.complist{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}
+.comp{background:#0005;border:2px solid #ffffff14;border-radius:12px;padding:8px 10px;display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center}
+.comp.on{border-color:#ffd23f}
+.comp .ct{font-family:var(--display);font-size:17px;white-space:nowrap}
+.comp .help{grid-column:1/-1}
 .forge .fstat{display:flex;gap:12px;flex-wrap:wrap;font-size:14px}
 .forge .fchance{height:12px;border-radius:999px;background:#0006;overflow:hidden}
 .forge .fchance i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#4ade80,#ffd23f)}
@@ -249,6 +257,11 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
         <div class="fstat" id="fStat"></div>
         <div class="fchance"><i id="fBar" style="width:50%"></i></div>
         <div class="fh"><span class="help" id="fWarn"></span><button class="sbtn buy" id="bForge" style="font-size:17px;padding:10px 16px">강화하기!</button></div>
+      </div>
+      <div class="compbox" id="compBox">
+        <div class="fh"><div class="ft">🤝 동료</div><span class="help" id="compNow"></span></div>
+        <div class="help">동료 <b>한 명</b>을 골드로 데려올 수 있어요. 동료는 나를 따라다니며 같이 싸우고, 쓰러져도 떠나지 않아요. 레벨을 올리면 더 세져요.</div>
+        <div id="compList" class="complist"></div>
       </div>
       <div class="reroll">
         <div><div style="font-family:var(--display);font-size:20px">룰렛 다시 돌리기</div><div class="help">높은 등급이 더 잘 나와요! 하지만 <b>역할도 다시 뽑혀요</b>. 지금 탱커여도 딜러가 될 수 있어요. 열어둔 스킬과 강화는 그대로예요.</div></div>
@@ -6095,7 +6108,7 @@ function loadHeroModels(){
 }
 function onHeroModels(){
   if (G.on && G.hero) rebuildHero();
-  G.others.forEach(o => scene.remove(o.mesh)); G.others.clear();
+  G.others.forEach(o => (scene.remove(o.mesh), o.cpM && scene.remove(o.cpM))); G.others.clear();
 }
 const GEAR = {
   0:{model:'knight', show:['2H_Sword']},                 // 딜러: big two-handed sword
@@ -6655,13 +6668,13 @@ function rebuildHero(){
 function switchWorld(wi, first){
   G.world = wi; G.js = Date.now(); G.enterT = performance.now();
   G.mobs.forEach(m=>scene.remove(m.mesh)); G.mobs.clear();
-  G.others.forEach(o=>scene.remove(o.mesh)); G.others.clear();
-  [...G.proj, ...G.fx, ...G.zones, ...G.rings, ...G.coins].forEach(o=>o.mesh && scene.remove(o.mesh));
+  G.others.forEach(o=>(scene.remove(o.mesh), o.cpM && scene.remove(o.cpM))); G.others.clear();
+  [...G.proj, ...G.fx, ...G.zones, ...G.rings, ...G.coins].forEach(o=>o.mesh && (scene.remove(o.mesh), o.cpM && scene.remove(o.cpM)));
   G.proj=[]; G.fx=[]; G.zones=[]; G.rings=[]; G.coins=[]; G.timers=[];
   G.d = {}; G.slowMap.clear(); G.isHost = false; G.seenBw = null; G.lastHostKey = null;
   G.spawnT = 0; G.bossT = 6; G.bw = 0; G.bwTimer = 5; G.waveT = WAVE_EVERY; G.waveN = 0; G.waveSeen = null;
   G.siegeWin = 0; G.sg = Math.max(G.sg|0, save.siegeStage|0, 1); G.cap = []; G.allyT = 0;
-  spawnPoint(); G.me.hp = maxHp(); G.me.dead = 0; $('#dead').hidden = true; if (G.hero) G.hero.visible = true;
+  spawnPoint(); compPlace(); CP.shots.forEach(s => scene.remove(s.mesh)); CP.shots = []; G.me.hp = maxHp(); G.me.dead = 0; $('#dead').hidden = true; if (G.hero) G.hero.visible = true;
   buildWorld(wi);
   $('#hWorld').textContent = WORLDS[wi].n;
   if (!first) toast(WORLDS[wi].n + '에 왔어요!', '#ffffff', 1800);
@@ -6881,11 +6894,11 @@ $('#bResetNo').onclick = () => { $('#pReset').hidden = true; };
 $('#bResetYes').onclick = () => {
   if (!FREE_RESET && (save.resets|0) >= MAX_RESETS) return;
   const keepName = save.name, keepAim = save.autoAim, used = (save.resets|0) + 1;
-  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, gem:0, wpn:0, wpnLuck:0, secret:[], skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
+  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, gem:0, wpn:0, wpnLuck:0, secret:[], comp:null, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
   persist();
   $('#pReset').hidden = true; G.on = false; $('#hud').hidden = true; $('#dead').hidden = true;
   G.mobs.forEach(m=>scene.remove(m.mesh)); G.mobs.clear();
-  G.others.forEach(o=>scene.remove(o.mesh)); G.others.clear();
+  G.others.forEach(o=>(scene.remove(o.mesh), o.cpM && scene.remove(o.cpM))); G.others.clear();
   if (G.hero){ scene.remove(G.hero); G.hero = null; }
   G.world = 0; G.cds = G.cds.map(()=>0); G.me.dead = 0; G.buff = null;
   sendPresence(true);
@@ -6903,6 +6916,7 @@ function renderShop(){
   $('#shopTitle').textContent = POWERS[save.power].n + (save.role >= 0 ? ' · ' + ['숨결 검술','거신 체술','성가 마법'][save.role] : '') + ' 스킬 상점';
   const fsN = save.freeSpin|0; $('#bReroll').disabled = !fsN && save.gold < REROLL_COST; $('#bReroll').textContent = fsN ? `🎁 공짜 (${fsN}번)` : '5,000 골드';
   renderForge();
+  renderComp();
   renderShopSlots();
   const list = $('#skillList'); list.replaceChildren();
   SKILLS.forEach((S0, i) => { const S = SK(i);
@@ -7382,6 +7396,176 @@ $('#bForge').onclick = () => {
   }, 1100);
 };
 
+/* ================= COMPANIONS (동료): one hired helper follows you and fights ================= */
+// f = damage per hit as a share of your basic slash, cd = seconds between attacks, rng = attack range
+const COMPS = [
+  {k:'knight', n:'수호 기사',   e:'🛡️', c:'#7aa2ff', model:'knight', show:['1H_Sword','Rectangle_Shield'], f:0.55, cd:0.8, rng:2.6, cost:1500,  d:'옆에서 검으로 싸우고, 같이 있으면 내가 받는 피해 -15%'},
+  {k:'mage',   n:'별빛 마법사', e:'🔮', c:'#c77dff', model:'mage',   show:['1H_Wand'],                    f:0.45, cd:0.9, rng:15,  cost:2500,  d:'멀리서 따라가는 별빛 구슬을 쏴요'},
+  {k:'healer', n:'치유 요정',   e:'💚', c:'#4ade80', model:'mage',   show:['Spellbook_open'],             f:0.25, cd:1.2, rng:12,  cost:3000,  d:'계속 내 체력을 채워 줘요 (초당 3%)'},
+  {k:'giant',  n:'망치 거인',   e:'🔨', c:'#ff9a3c', model:'knight', show:['2H_Sword'],                   f:1.6,  cd:3.2, rng:3.4, cost:5000,  d:'느리지만 땅을 내리쳐서 주변 적을 한꺼번에 때려요'},
+  {k:'angel',  n:'수호 천사',   e:'👼', c:'#ffe98a', model:'mage',   show:['2H_Staff'],                   f:0.35, cd:1.0, rng:13,  cost:8000,  d:'내가 쓰러지기 직전에 구해 줘요 (체력 60% 회복, 60초마다)'},
+];
+const COMP_MAX = 10;
+const compUpCost = (K, lv) => Math.round(K.cost * 0.6 * lv);
+const compMult = lv => 1 + 0.18*(lv-1);
+function myComp(){ const c = save.comp; return c && COMPS[c.i] ? c : null; }
+const CP = {mesh:null, i:-1, x:0, z:0, ry:0, cd:0, atkT:0, shots:[], angelT:0};
+function compMesh(i, name){
+  const K = COMPS[i], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const src = HERO.ready && HERO[K.model];
+  let model = null;
+  if (src){
+    const root = THREE.SkeletonUtils.clone(src.scene), tint = new THREE.Color(K.c);
+    root.traverse(o => {
+      if (ALL_GEAR.includes(o.name)) o.visible = K.show.includes(o.name);
+      if (o.isMesh){ o.castShadow = true; o.frustumCulled = false;
+        if (o.material && o.material.map) o.material = litMat({map:o.material.map, skinning:!!o.isSkinnedMesh, roughness:0.6, emissive:tint, emissiveIntensity:0.22});
+        else if (o.material) o.material = litMat({color:K.c, skinning:!!o.isSkinnedMesh, metalness:0.6, roughness:0.3, emissive:tint, emissiveIntensity:0.5}); }
+    });
+    root.scale.setScalar(K.k === 'giant' ? 1.45 : 1.0);
+    const mixer = new THREE.AnimationMixer(root), acts = {};
+    for (const c of src.animations) acts[c.name] = mixer.clipAction(c);
+    const atk = acts[K.model === 'mage' ? 'Spellcast_Shoot' : K.k === 'giant' ? '2H_Melee_Attack_Chop' : '1H_Melee_Attack_Slice_Diagonal'] || acts['1H_Melee_Attack_Slice_Diagonal'];
+    if (atk){ atk.setLoop(THREE.LoopOnce); atk.clampWhenFinished = false; }
+    if (acts.Idle) acts.Idle.play();
+    model = {root, mixer, acts, atk, cur:'Idle'}; body.add(root);
+  } else {
+    body.add(mesh(G_CYL, mat(K.c), 0.45, 0.9, 0.45, 0, 0.8, 0));
+    body.add(mesh(G_SPHERE, mat('#ffe0c2'), 0.4, 0.4, 0.4, 0, 1.55, 0));
+  }
+  if (K.k === 'angel'){
+    for (const s of [-1, 1]){ const w = mesh(G_CIRCLE, mat('#fff6c8', {basic:1, p:{transparent:true, opacity:0.35, side:THREE.DoubleSide, depthWrite:false}}), 0.55, 0.95, 1, s*0.75, 1.9, -0.35); w.rotation.y = s*0.5; w.rotation.z = s*0.5; body.add(w); w.userData.wing = s; }
+    const halo = mesh(G_RING, mat('#ffe98a', {basic:1, p:{side:THREE.DoubleSide}}), 0.35, 0.35, 1, 0, 3.05, 0); halo.rotation.x = -Math.PI/2; body.add(halo);
+  }
+  const ring = mesh(G_RING, mat(K.c, {basic:1, p:{transparent:true, opacity:0.7, side:THREE.DoubleSide}}), 0.8, 0.8, 1, 0, 0.06, 0); ring.rotation.x = -Math.PI/2; g.add(ring);
+  g.add(shadowBlob(0.6));
+  const tag = makeTag(K.e + ' ' + (name || K.n), K.c); tag.position.y = K.k === 'giant' ? 3.9 : 3.2; tag.scale.multiplyScalar(0.8); g.add(tag);
+  g.userData = {body, model, ring, swing:0, swung:false};
+  return g;
+}
+function animComp(g, dt, moving){
+  const u = g.userData, M = u.model;
+  if (M){
+    const want = moving ? 'Running_A' : 'Idle';
+    if (want !== M.cur && M.acts[want]){ const a = M.acts[want], b = M.acts[M.cur]; a.reset().play(); if (b) a.crossFadeFrom(b, 0.15, false); M.cur = want; }
+    if (u.swing > 0.95 && !u.swung && M.atk){ M.atk.reset().setEffectiveWeight(1).fadeIn(0.05).play(); u.swung = true; }
+    if (u.swing < 0.5) u.swung = false;
+    M.mixer.update(dt);
+  }
+  if (u.swing > 0) u.swing = Math.max(0, u.swing - dt*4);
+  u.ring.rotation.z += dt*1.2;
+  u.body.children.forEach(o => { if (o.userData.wing) o.rotation.z = o.userData.wing*(0.5 + Math.sin(performance.now()/160)*0.35); });
+}
+function compPlace(){ const me = G.me; CP.x = me.x - 2; CP.z = me.z + 1.5; }
+function ensureComp(){
+  const c = myComp(), want = c && G.on ? c.i : -1;
+  if (CP.i === want && (CP.mesh || want < 0) && CP.ready === HERO.ready) return;
+  if (CP.mesh) scene.remove(CP.mesh); CP.mesh = null; CP.i = want; CP.ready = HERO.ready;
+  if (want < 0) return;
+  CP.mesh = shad(compMesh(want), true, false); scene.add(CP.mesh); compPlace();
+}
+function compDmg(){ const c = myComp(); return SKILLS[0].dmg * powerMult(0, 1) * COMPS[c.i].f * compMult(c.lv); }
+function compShot(K, x, z, target){
+  const sp = new THREE.Sprite(glowSpriteMat(K.c)); sp.scale.setScalar(1.1); sp.position.set(x, 1.6, z); scene.add(sp);
+  CP.shots.push({mesh:sp, x, z, y:1.6, id:target.id, t:0, c:K.c, dmg:compDmg()});
+}
+function updateComp(dt){
+  ensureComp();
+  const c = myComp(); if (!CP.mesh || !c) return;
+  const K = COMPS[c.i], me = G.me, g = CP.mesh;
+  if (me.dead){ g.visible = false; compPlace(); return; }
+  g.visible = true;
+  // pick the nearest enemy close to me
+  let tgt = null, bd = 14;
+  G.mobs.forEach(m => { if (!mobAlive(m)) return; const d = Math.hypot(m.x-me.x, m.z-me.z) - MOBS[m.t].r; if (d < bd){ bd = d; tgt = m; } });
+  const ranged = K.rng > 6;
+  // where to stand: next to me, or next to the enemy for melee helpers
+  const side = me.ry + Math.PI*0.75;
+  let tx = me.x + Math.sin(side)*2.4, tz = me.z + Math.cos(side)*2.4;
+  if (tgt && !ranged){ const dx = CP.x - tgt.x, dz = CP.z - tgt.z, L = Math.hypot(dx,dz)||1, r = MOBS[tgt.t].r + 1.2; tx = tgt.x + dx/L*r; tz = tgt.z + dz/L*r; }
+  const dx = tx - CP.x, dz = tz - CP.z, D = Math.hypot(dx, dz);
+  const far = Math.hypot(me.x-CP.x, me.z-CP.z);
+  if (far > 30){ compPlace(); burst(CP.x, 1, CP.z, K.c, 10, 1); }
+  const sp = (far > 10 ? 14 : 9.5) * (K.k === 'giant' ? 0.85 : 1);
+  const moving = D > 0.4;
+  if (moving){ const st = Math.min(D, sp*dt); CP.x += dx/D*st; CP.z += dz/D*st; CP.ry = Math.atan2(dx, dz); pushOut(CP, 0.5); }
+  CP.x = clamp(CP.x, -HALF, HALF); CP.z = clamp(CP.z, -HALF, HALF);
+  if (tgt){ CP.ry = Math.atan2(tgt.x - CP.x, tgt.z - CP.z); }
+  else if (!moving) CP.ry = me.ry;
+  const fly = K.k === 'angel' ? 0.7 + Math.sin(performance.now()/400)*0.25 : 0;
+  g.position.set(CP.x, fly, CP.z); g.userData.body.rotation.y = CP.ry;
+  animComp(g, dt, moving && D > 0.8);
+  // attack
+  CP.cd -= dt;
+  if (tgt && CP.cd <= 0){
+    const td = Math.hypot(tgt.x-CP.x, tgt.z-CP.z) - MOBS[tgt.t].r;
+    if (td <= K.rng){
+      CP.cd = K.cd; g.userData.swing = 1; CP.sw = ((CP.sw|0) + 1) % 1000;
+      if (K.k === 'giant'){
+        const fx = CP.x + Math.sin(CP.ry)*1.6, fz = CP.z + Math.cos(CP.ry)*1.6;
+        G.timers.push({t:0.35, f:() => { if (!myComp()) return; boom(fx, fz, 4.5, save.power); burst(fx, 0.5, fz, K.c, 18, 1.4); shake(0.15, 0.25); sfx.hit(true); mobsNear(fx, fz, 4.5).forEach(m => hitMob(m, compDmg(), save.power)); }});
+      } else if (ranged) compShot(K, CP.x, CP.z, tgt);
+      else { const ang = CP.ry; slashArc(CP.x, CP.z, ang, 2.4, 1.2, save.power, {}); hitMob(tgt, compDmg(), save.power); }
+    }
+  }
+  // flying shots home onto their target
+  for (let i=CP.shots.length-1;i>=0;i--){
+    const s = CP.shots[i]; s.t += dt; const m = G.mobs.get(s.id);
+    if (!m || !mobAlive(m) || s.t > 2){ scene.remove(s.mesh); CP.shots.splice(i,1); continue; }
+    const hy = (MOBS[m.t].fly?2:0) + MOBS[m.t].r*0.8, ddx = m.x-s.x, ddz = m.z-s.z, dy = hy - s.y, L = Math.hypot(ddx, ddz, dy);
+    const st = 26*dt;
+    if (L <= st + MOBS[m.t].r*0.6){ hitMob(m, s.dmg, save.power); scene.remove(s.mesh); CP.shots.splice(i,1); continue; }
+    s.x += ddx/L*st; s.z += ddz/L*st; s.y += dy/L*st; s.mesh.position.set(s.x, s.y, s.z);
+    if (Math.random() < 0.5) glowDot(s.x, s.y, s.z, s.c, 0.5, 0, 0.3, 0, 0.2);
+  }
+  // healer: steady healing
+  if (K.k === 'healer' && me.hp < maxHp()){ me.hp = Math.min(maxHp(), me.hp + maxHp()*(0.03 + 0.004*(c.lv-1))*dt);
+    if (Math.random() < dt*4) glowDot(me.x + rnd(-0.6,0.6), 1 + rnd(0,1.5), me.z + rnd(-0.6,0.6), '#4ade80', 0.6, 0, 2, 0, 0.6); }
+  if (CP.angelT > 0) CP.angelT -= dt;
+}
+// called from damageMe before the hp check: the guardian angel catches you once a minute
+function compSave(){
+  const c = myComp(); if (!c || COMPS[c.i].k !== 'angel' || CP.angelT > 0 || G.me.hp > 0) return false;
+  CP.angelT = Math.max(25, 60 - 3*(c.lv-1)); G.me.hp = maxHp()*0.6; G.me.shield = Math.max(G.me.shield, 3);
+  burst(G.me.x, 2, G.me.z, '#ffe98a', 34, 1.8); sfx.levelup(); toast('👼 수호 천사가 나를 구해 줬어요!', '#ffe98a', 2400); return true;
+}
+function compGuard(){ const c = myComp(); return c && COMPS[c.i].k === 'knight' && CP.mesh && Math.hypot(CP.x-G.me.x, CP.z-G.me.z) < 12 ? 0.85 - 0.01*(c.lv-1) : 1; }
+// other players' companions (only shown, their damage arrives through their own hits)
+function othersComp(o, dt){
+  const v = o.pr.cp, i = Array.isArray(v) ? clamp(Math.floor(num(v[0], -1)), -1, COMPS.length-1) : -1;
+  if (o.cpI !== i || (o.cpM && o.cpReady !== HERO.ready)){ if (o.cpM) scene.remove(o.cpM); o.cpM = null; o.cpI = i; o.cpReady = HERO.ready; if (i >= 0){ o.cpM = shad(compMesh(i), true, false); scene.add(o.cpM); o.cpX = o.x - 2; o.cpZ = o.z + 1.5; } }
+  if (!o.cpM) return;
+  const tx = clamp(num(v[1])/10, -HALF, HALF), tz = clamp(num(v[2])/10, -HALF, HALF);
+  const dx = tx - o.cpX, dz = tz - o.cpZ, mv = Math.hypot(dx, dz) > 0.05;
+  o.cpX += dx*Math.min(1, dt*10); o.cpZ += dz*Math.min(1, dt*10);
+  o.cpM.position.set(o.cpX, COMPS[i].k === 'angel' ? 0.7 : 0, o.cpZ); if (mv) o.cpM.userData.body.rotation.y = Math.atan2(dx, dz);
+  if (v[3] && o.cpSw !== v[3]){ o.cpM.userData.swing = 1; } o.cpSw = v[3];
+  o.cpM.visible = o.mesh.visible;
+  animComp(o.cpM, dt, mv);
+}
+function renderComp(){
+  const box = $('#compList'); if (!box) return; box.replaceChildren();
+  const c = myComp();
+  $('#compNow').textContent = c ? `지금 동료: ${COMPS[c.i].e} ${COMPS[c.i].n} Lv ${c.lv}` : '아직 동료가 없어요';
+  COMPS.forEach((K, i) => {
+    const row = document.createElement('div'); row.className = 'comp' + (c && c.i === i ? ' on' : '');
+    const t = document.createElement('div'); t.className = 'ct'; t.textContent = `${K.e} ${K.n}` + (c && c.i === i ? `  Lv ${c.lv}` : '');
+    t.style.color = K.c;
+    const d = document.createElement('div'); d.className = 'help'; d.textContent = K.d;
+    const b = document.createElement('button'); b.className = 'sbtn buy';
+    if (c && c.i === i){
+      if (c.lv >= COMP_MAX){ b.textContent = '최고 레벨'; b.disabled = true; }
+      else { const cost = compUpCost(K, c.lv); b.textContent = `레벨업 ${fmt(cost)}`; b.disabled = save.gold < cost;
+        b.onclick = () => { if (save.gold < cost) return; save.gold -= cost; c.lv++; persist(); sfx.levelup(); toast(`${K.e} ${K.n} Lv ${c.lv}! 더 세졌어요`, K.c, 1800); renderShop(); updateHud(true); }; }
+    } else {
+      b.textContent = (c ? '바꾸기 ' : '데려오기 ') + fmt(K.cost); b.disabled = save.gold < K.cost;
+      b.title = c ? '지금 동료는 떠나요 (레벨도 처음부터)' : '';
+      b.onclick = () => { if (save.gold < K.cost) return; save.gold -= K.cost; save.comp = {i, lv:1}; persist(); ensureComp(); if (CP.mesh) burst(CP.x, 1.5, CP.z, K.c, 30, 1.5); beep(900, 0.12); toast(`${K.e} ${K.n}이(가) 동료가 됐어요!`, K.c, 2200); renderShop(); updateHud(true); };
+    }
+    row.append(t, b, d); box.append(row);
+  });
+}
+
 /* ================= REWARDS ================= */
 function reward(t, x, z){
   const M = MOBS[t];
@@ -7429,7 +7613,7 @@ function readOthers(dt){
     const name = typeof pr.n === 'string' ? pr.n.slice(0,10) : '친구';
     const rl = clamp(Math.floor(num(pr.rl, 0)), 0, 2);
     if (!o || o.pw !== pw || o.name !== name || o.rl !== rl){
-      if (o) scene.remove(o.mesh);
+      if (o) (scene.remove(o.mesh), o.cpM && scene.remove(o.cpM));
       o = {peer:p.peer, pw, name, rl, mesh:shad(makeHero(pw, name, false, rl), true, false), x:num(pr.x)/10, z:num(pr.z)/10, y:0, ry:0, lastAtk:null, pr};
       scene.add(o.mesh); G.others.set(p.peer, o);
     }
@@ -7442,6 +7626,7 @@ function readOthers(dt){
     o.mesh.userData.body.rotation.y = o.ry;
     o.mesh.visible = pr.dead !== 1;
     setBar(o.mesh.userData.bar, clamp(num(pr.hp,100),0,100)/100);
+    othersComp(o, dt);
     // replay their casts visually
     const a = pr.a;
     if (Array.isArray(a) && a.length === 4){
@@ -7453,7 +7638,7 @@ function readOthers(dt){
       o.lastAtk = key;
     } else if (o.lastAtk === null) o.lastAtk = '';
   }
-  G.others.forEach((o, k) => { if (!seen.has(k)){ scene.remove(o.mesh); G.others.delete(k); } });
+  G.others.forEach((o, k) => { if (!seen.has(k)){ (scene.remove(o.mesh), o.cpM && scene.remove(o.cpM)); G.others.delete(k); } });
 }
 function electHost(){
   if (!roomOn()) return 'me';
@@ -7685,7 +7870,7 @@ function sendPresence(force){
     for (const k in G.d){ if (live.has(k) && n < 30){ d[k] = Math.round(G.d[k]); n++; } }
     const sl = []; G.slowMap.forEach((t,id) => { if (t > now && sl.length < 25) sl.push(id); });
     Object.assign(pr, {n:save.name, w:G.world, js:G.js, x:Math.round(G.me.x*10), z:Math.round(G.me.z*10), y:Math.round(G.me.y*10), r:Math.round(G.me.ry*100),
-      p:save.power, rl:save.role, l:save.lvl, hp:Math.round(G.me.hp/maxHp()*100), dead:G.me.dead>0?1:0, a:G.lastAtk, d, sl});
+      p:save.power, rl:save.role, l:save.lvl, cp:(myComp() && CP.mesh) ? [myComp().i, Math.round(CP.x*10), Math.round(CP.z*10), CP.sw|0] : null, hp:Math.round(G.me.hp/maxHp()*100), dead:G.me.dead>0?1:0, a:G.lastAtk, d, sl});
     if (G.isHost){
       pr.m = [...G.mobs.values()].sort((a,b) => (MOBS[b.t].st?1:0) - (MOBS[a.t].st?1:0)).slice(0,40).map(m => m.hunt ? [m.id, m.t, Math.round(m.x*10), Math.round(m.z*10), Math.ceil(m.hp), 1] : [m.id, m.t, Math.round(m.x*10), Math.round(m.z*10), Math.ceil(m.hp)]);
       pr.wv = [G.waveN, Math.ceil(G.waveT)];
@@ -7835,6 +8020,7 @@ function tick(now){
 
   let sdt = dt; hitStopCd -= dt; if (hitStopT > 0){ hitStopT -= dt; sdt = dt*0.06; }
   updatePlayer(sdt);
+  updateComp(sdt);
   roleTick(dt);
   updateMobs(sdt, now);
   siegeLocal(dt);
@@ -7919,10 +8105,11 @@ function damageMe(n){
   const me = G.me; if (me.dead) return;
   if (me.shield > 0) n *= 0.25;
   if (buffOn('shield')) n *= 0.5;
-  n *= myRole().def; if (G.me.giantT > 0) n *= 0.5; if (G.me.steelT > 0) n *= 0.15;
+  n *= myRole().def * compGuard(); if (G.me.giantT > 0) n *= 0.5; if (G.me.steelT > 0) n *= 0.15;
   if (hasSecret(2)) n *= 0.8;
   me.hp -= n;
   if (me.hp <= 0 && hasSecret(5) && !(G.phoenixT > 0)){ G.phoenixT = 90; me.hp = maxHp()*0.5; me.shield = Math.max(me.shield, 2); burst(me.x, 1.5, me.z, '#ff8a2a', 30, 1.6); sfx.levelup(); toast('🪶 불사조 깃털! 다시 일어났어요!', '#ffb070', 2200); } me.hurtT = 0; if (n > 0.5){ sfx.hurt(); hurtFlash(); }
+  if (me.hp <= 0) compSave();
   if (me.hp <= 0){ me.hp = 0; me.dead = isSiege() ? respawnWait() : 3; $('#dead').hidden = false;
     deathPenalty(); G.hero.visible = false; burst(me.x, 1, me.z, POWERS[save.power].c, 16, 1); }
 }
