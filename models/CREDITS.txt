@@ -3,3 +3,7 @@
 - medieval.glb: KayKit Medieval Hexagon Pack 1.0 (selected buildings, walls, props, trees, rocks)
 - spooky.glb: KayKit Halloween Bits 1.0 (dead trees, graves, lanterns, pumpkins, crypt)
 Textures were downscaled to 256x256 and meshes quantized with glTF-Transform.
+
+q_spider.glb, q_bat.glb, q_dragon.glb, q_wolf.glb
+  Quaternius (https://quaternius.com) - Easy Animated Enemy Pack, Monster Pack Animated, Animal Pack Vol.2
+  License: CC0 1.0 (public domain). Converted from FBX and slimmed.
