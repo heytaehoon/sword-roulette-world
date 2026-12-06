@@ -331,6 +331,18 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 </div>
 
 <!-- Worlds -->
+<div class="panel" id="pLv5" hidden style="z-index:60">
+  <div class="pbox" style="width:min(440px,100%)">
+    <div class="pbody" style="align-items:center;text-align:center;gap:12px">
+      <div id="lv5T" style="font-family:var(--display);font-size:26px;color:#ffd23f"></div>
+      <div class="help" id="lv5D" style="font-size:16px"></div>
+      <div style="display:flex;gap:10px;width:100%">
+        <button class="big" id="bLv5Spin" style="flex:1">🎰 돌릴래요!</button>
+        <button class="big" id="bLv5Keep" style="flex:1;filter:grayscale(.6)">🙅 안 돌릴래요</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="panel" id="pDaily" hidden>
   <div class="pbox" style="width:min(460px,100%)">
     <div class="phead"><h2>🎁 매일 보상 룰렛</h2></div>
@@ -5890,8 +5902,20 @@ function checkFreeSpin(){
     save.fs.push(L);
     if (POWERS[save.power].t <= 1){ save.freeSpin = (save.freeSpin|0) + 1; persist(); setTimeout(() => toast(`🎁 Lv ${L} 선물! 공짜 룰렛 1번 (상점 B)`, '#ffd23f', 3500), 2200); }
   });
+  // every 5 levels (new best only): a free spin you may use now, keep for later, or never
+  const L5 = Math.floor(save.lvl/5)*5;
+  if (!(save.lv5 >= 0)) save.lv5 = L5;          // old saves: start counting from now
+  if (L5 > save.lv5){ const n = (L5 - save.lv5)/5; save.lv5 = L5; save.freeSpin = (save.freeSpin|0) + n; persist(); setTimeout(() => askLvSpin(L5), 1500); }
   persist();
 }
+function askLvSpin(L){
+  if (!G.on || !$('#pLv5')) return;
+  $('#lv5T').textContent = `🎉 Lv ${L} 달성! 공짜 룰렛 선물`;
+  $('#lv5D').textContent = `지금 검술은 ${POWERS[save.power].n} (${TIERS[POWERS[save.power].t].n})예요. 룰렛을 돌리면 더 좋아질 수도, 나빠질 수도 있어요! 역할도 다시 뽑혀요. 안 돌리면 공짜 룰렛은 상점에 남아 있어요 (지금 ${save.freeSpin|0}번).`;
+  $('#pLv5').hidden = false;
+}
+$('#bLv5Spin').onclick = () => { $('#pLv5').hidden = true; if ((save.freeSpin|0) > 0) $('#bReroll').onclick(); };
+$('#bLv5Keep').onclick = () => { $('#pLv5').hidden = true; toast('지금 검술 그대로! 공짜 룰렛은 상점(B)에 남아 있어요', '#aaa3cf', 2200); };
 function spin(){
   if (spinning) return; spinning = true; $('#bSpin').disabled = true; $('#bAgain').hidden = true;
   const tier = pickTier();
@@ -7074,7 +7098,7 @@ $('#bResetNo').onclick = () => { $('#pReset').hidden = true; };
 $('#bResetYes').onclick = () => {
   if (!FREE_RESET && (save.resets|0) >= MAX_RESETS) return;
   const keepName = save.name, keepAim = save.autoAim, used = (save.resets|0) + 1;
-  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, gem:0, wpn:0, wpnLuck:0, secret:[], comp:null, items:{p:1, b:1, s:0}, st:{}, ach:[], skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
+  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, gem:0, wpn:0, wpnLuck:0, secret:[], comp:null, lv5:0, items:{p:1, b:1, s:0}, st:{}, ach:[], skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
   persist();
   $('#pReset').hidden = true; G.on = false; $('#hud').hidden = true; $('#dead').hidden = true;
   G.mobs.forEach(m=>scene.remove(m.mesh)); G.mobs.clear();
