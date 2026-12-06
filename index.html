@@ -6214,7 +6214,8 @@ function animalMob(body, gl, M, s, key){
     o.material = mats[k]; });
   // eyes glow a little so they read from the camera
   root.traverse(o => { if (o.isMesh && o.material && /Eyes/.test(o.material.name || '')) o.material = new THREE.MeshBasicMaterial({color:M.boss ? '#ff4a3a' : '#ffe14d', skinning:!!o.isSkinnedMesh}); });
-  const k = s * A.size * 2 / A.w;   // A.w = model width in its own units root.scale.setScalar(k); root.rotation.y = A.rot;
+  const k = s * A.size * 2 / A.w;   // A.w = model width in its own units
+  root.scale.setScalar(k); root.rotation.y = A.rot;
   const mixer = new THREE.AnimationMixer(root), acts = {}, names = {};
   for (const c of gl.animations){ const short = c.name.replace(/^.*\|/, '').replace(/^[A-Za-z]+_/, ''); acts[short] = mixer.clipAction(c); }
   const idle = acts.Idle ? 'Idle' : acts.Flying ? 'Flying' : null, walk = acts.Walk ? 'Walk' : acts.Walking ? 'Walking' : idle;
