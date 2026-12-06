@@ -158,6 +158,35 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 .touch .mobbtn{display:flex}
 .jumpbtn{position:absolute;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(200px + env(safe-area-inset-bottom,0px));width:70px;height:70px;border-radius:50%;background:#1d1934e6;border:2px solid var(--line);align-items:center;justify-content:center;font-family:var(--display);font-size:16px}
 .help{font-size:12px;color:var(--dim);line-height:1.6}
+
+/* ---- skill buttons: mouse L/R (PC) + big action buttons (tablet) ---- */
+.actpad{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;align-items:flex-end;gap:8px}
+.awrap{position:relative}
+.abtn{position:relative;width:64px;height:64px;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;text-align:center;color:#fff;font-family:var(--display);font-size:12px;line-height:1.1;background:linear-gradient(180deg,#2b2553ee,#16132ae8);border:2px solid #ffffff33;box-shadow:0 8px 20px #0008,inset 0 1px 0 #ffffff2a;touch-action:none;user-select:none;-webkit-user-select:none}
+.abtn .tag{font-size:10px;color:#ffd23f;font-family:inherit}
+.abtn .an{position:relative;text-shadow:0 1px 2px #000}
+.abtn.empty .an{opacity:.75}
+.abtn .cdv{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(#000c,#0009)}
+.abtn .cdt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;text-shadow:0 1px 2px #000}
+.abtn.on{transform:scale(.93);border-color:#ffd23f}
+.aedit{position:absolute;top:-8px;right:-8px;width:30px;height:30px;border-radius:50%;background:#ffd23f;color:#2a1d00;border:2px solid #fff;font-size:15px;display:none;align-items:center;justify-content:center;padding:0;box-shadow:0 3px 8px #0008;z-index:2}
+.touch .aedit{display:flex}
+.touch .abtn{border-radius:50%;width:78px;height:78px;font-size:13px}
+.touch .abtn.main{width:112px;height:112px;font-size:16px}
+.touch .abtn.main .tag{font-size:12px}
+.touch .slots{left:auto;transform:none;right:calc(214px + env(safe-area-inset-right,0px));display:grid;grid-template-columns:repeat(4,60px);gap:8px}
+.touch .slot{width:60px;height:60px}
+.touch .items{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+.bindsec h3{margin:6px 0 4px;font-family:var(--display);font-size:17px}
+.bindgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.bindgrid button{font:inherit;font-size:14px;padding:12px 8px;border-radius:12px;background:#2a2549;color:var(--fg);border:2px solid var(--line);min-height:54px}
+.bindgrid button.cur{border-color:#ffd23f;background:#4a3d12;color:#ffe680}
+@media (max-width:640px){
+  .touch .slots{right:12px;bottom:calc(140px + env(safe-area-inset-bottom,0px));grid-template-columns:repeat(4,50px);gap:6px}
+  .touch .slot{width:50px;height:50px}
+  .touch .items{bottom:calc(268px + env(safe-area-inset-bottom,0px))}
+  .touch .tc{bottom:calc(268px + env(safe-area-inset-bottom,0px))}
+}
 @media (max-width:640px){
   .tc{top:auto;bottom:calc(140px + env(safe-area-inset-bottom,0px));width:calc(100vw - 32px)}
   .tr{top:auto;bottom:auto;top:calc(158px + env(safe-area-inset-top,0px))}
@@ -226,7 +255,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
       <button class="ghost" id="bAch">🏅 업적</button>
       <button class="ghost" id="bAim">조준: 수동 (T)</button>
       <button class="ghost" id="bMusic">🔊 음악 (N)</button>
-      <button class="ghost" id="bMouse">🖱️ 마우스</button>
+      <button class="ghost" id="bMouse">🎮 기술 버튼</button>
       <button class="ghost" id="bReset">처음부터</button>
       <button class="ghost" id="bSaveExit" style="border-color:#4ade80">💾 저장하고 나가기</button>
     </div>
@@ -236,6 +265,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
   <div class="vilshop" id="vilShop" hidden></div>
   <div class="vilshop" id="defShop" hidden></div>
   <div class="slots" id="slots"></div>
+  <div class="actpad" id="actpad"></div>
 </div>
 <div id="joy" hidden><i></i></div>
 <div id="dead" hidden>쓰러졌어요!<br><span id="deadT" style="font-size:22px">3초 뒤 다시 일어나요</span><br><span style="font-size:16px;opacity:.85">기술은 모두 사라지고 레벨이 3분의 1로 줄었어요. 골드는 그대로예요!</span></div>
@@ -304,6 +334,14 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
   <div class="pbox" style="width:min(520px,100%)">
     <div class="phead"><h2>월드 이동</h2><button class="ghost" id="bWorldX">닫기</button></div>
     <div class="pbody" id="worldList"></div>
+  </div>
+</div>
+
+<!-- Skill button binding (mouse L/R, tablet big buttons) -->
+<div class="panel" id="pBind" hidden>
+  <div class="pbox" style="width:min(520px,100%)">
+    <div class="phead"><h2>🎮 기술 버튼 정하기</h2><button class="ghost" id="bBindX">닫기</button></div>
+    <div class="pbody" id="bindList"></div>
   </div>
 </div>
 
@@ -6734,7 +6772,7 @@ addEventListener('keydown', e => {
   if (k === 't') toggleAim();
   if (k === 'n') toggleMusic();
   if (k === 'g'){ save.glow = save.glow === false; persist(); toast(save.glow === false ? '빛 효과 끔 (G)' : '빛 효과 켬 (G)', '#fff', 1200); }
-  if (k === 'escape') { $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pReset').hidden = true; $('#pMouse').hidden = true; $('#pAch').hidden = true; }
+  if (k === 'escape') { $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pReset').hidden = true; $('#pMouse').hidden = true; $('#pAch').hidden = true; $('#pBind').hidden = true; }
 });
 addEventListener('keyup', e => { keys.delete(keyOf(e)); keys.delete((e.key || '').toLowerCase()); });
 addEventListener('blur', () => { keys.clear(); mouse.down = false; mouse.rdown = false; mouse.rcast = false; });
@@ -6780,7 +6818,7 @@ function jump(){ /* jumping removed: boss attacks are dodged by moving */ }
 
 const raycaster = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0,1,0), -1.1), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector2();
 function updateAim(){
-  if (isTouch && !save.autoAim){ G.aim.x = G.me.x + Math.sin(G.me.ry)*8; G.aim.z = G.me.z + Math.cos(G.me.ry)*8; return; }
+  if ((isTouch || PAD.on) && !save.autoAim){ G.aim.x = G.me.x + Math.sin(G.me.ry)*8; G.aim.z = G.me.z + Math.cos(G.me.ry)*8; return; }
   if (save.autoAim){
     // auto-aim nearest mob
     let best = null, bd = 26;
@@ -6805,10 +6843,12 @@ function renderSlots(){
     const ct = document.createElement('span'); ct.className='cdt';
     if (si>=0) b.style.borderColor = POWERS[save.power].c;
     b.append(cv, k, n, ct);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (si >= 0) startAimDrag(e, i); });
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (e.button === 2){ if (si >= 0) bindSkill('R', si); return; } if (si >= 0) startAimDrag(e, i); });
     box.append(b);
   });
   renderShopSlots();
+  renderActPad();
 }
 function renderShopSlots(){
   const box = $('#shopSlots'); if (!box) return; box.replaceChildren();
@@ -6836,6 +6876,7 @@ function endAimDrag(e, cancel){
   if (!aimDrag || (e && e.pointerId !== aimDrag.pid)) return;
   const a = aimDrag; const el = document.getElementById('slot'+a.slot); if (el) el.classList.remove('over');
   const t = aimDragTarget(); aimDrag = null; if (G.aimInd) G.aimInd.visible = false;
+  if (a.hold){ const ab = document.getElementById('act' + a.hold); if (ab) ab.classList.remove('on'); return; }
   if (!cancel) castSlot(a.slot, t);
 }
 addEventListener('pointerup', e => endAimDrag(e, false));
@@ -6918,9 +6959,96 @@ function renderMouseSel(){
 }
 $('#selMouseL').onchange = e => { save.mouseL = +e.target.value; persist(); };
 $('#selMouseR').onchange = e => { save.mouseR = +e.target.value; persist(); };
-$('#bMouse').onclick = () => { const open = $('#pMouse').hidden; $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pMouse').hidden = !open; if (open) renderMouseSel(); };
+$('#bMouse').onclick = () => openBind();
 $('#bMouseX').onclick = () => { $('#pMouse').hidden = true; };
-if (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches) $('#bMouse').hidden = true;
+
+/* ---- big skill buttons: PC = left/right click, tablet = big round buttons (hold = keep attacking, drag = aim) ---- */
+function bindLabel(which){ return isTouch ? (which === 'L' ? '큰 버튼' : '작은 버튼') : (which === 'L' ? '왼쪽 클릭' : '오른쪽 클릭'); }
+function bindSlot(which){ return which === 'L' ? mouseSlot(save.mouseL, 0) : mouseSlot(save.mouseR, -1); }
+function setBind(which, slot){ if (which === 'L') save.mouseL = slot; else save.mouseR = slot; persist(); renderSlots(); }
+function bindSkill(which, si){
+  let slot = save.slots.indexOf(si);
+  if (slot < 0){
+    slot = save.slots.indexOf(-1);
+    if (slot < 0){ const cur = bindSlot(which); slot = cur >= 0 ? cur : save.slots.length - 1; }
+    save.slots[slot] = si;
+  }
+  setBind(which, slot);
+  toast(`${bindLabel(which)} = ${skillShort(si)}`, '#ffd23f', 1400);
+}
+function openBind(){
+  if (!G.on) return;
+  $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pMouse').hidden = true;
+  const box = $('#bindList'); box.replaceChildren();
+  const help = document.createElement('p'); help.className = 'help';
+  help.textContent = isTouch ? '큰 버튼은 누르고 있으면 계속 공격해요. 버튼을 누른 채 끌면 그쪽으로 조준해요. ✏️를 누르면 여기로 와요.'
+                             : '왼쪽/오른쪽 클릭을 누르고 있으면 계속 써요. 아래 기술 칸에서 마우스 오른쪽 클릭을 해도 오른쪽 클릭에 들어가요.';
+  box.append(help);
+  ['L','R'].forEach(which => {
+    const sec = document.createElement('div'); sec.className = 'bindsec';
+    const h = document.createElement('h3'); h.textContent = (which === 'L' ? (isTouch ? '🔴 ' : '🖱️ ') : (isTouch ? '🔵 ' : '🖱️ ')) + bindLabel(which); sec.append(h);
+    const grid = document.createElement('div'); grid.className = 'bindgrid';
+    const cur = bindSlot(which), curSk = cur >= 0 ? save.slots[cur] : -1;
+    if (which === 'R'){
+      const b = document.createElement('button'); b.textContent = isTouch ? '안 쓰기' : '카메라 돌리기'; if (cur < 0) b.className = 'cur';
+      b.onclick = () => { setBind('R', -1); openBind(); }; grid.append(b);
+    }
+    save.skills.forEach((lv, si) => { if (!lv) return;
+      const b = document.createElement('button'); b.textContent = skillShort(si); if (si === curSk && cur >= 0) b.className = 'cur';
+      b.style.borderLeft = '5px solid ' + POWERS[save.power].c;
+      b.onclick = () => { bindSkill(which, si); openBind(); }; grid.append(b);
+    });
+    sec.append(grid); box.append(sec);
+  });
+  $('#pBind').hidden = false;
+}
+$('#bBindX').onclick = () => { $('#pBind').hidden = true; };
+function renderActPad(){
+  const box = $('#actpad'); if (!box) return; box.replaceChildren();
+  (isTouch ? ['R','L'] : ['L','R']).forEach(which => {
+    const slot = bindSlot(which), si = slot >= 0 ? save.slots[slot] : -1;
+    const w = document.createElement('div'); w.className = 'awrap';
+    const b = document.createElement('button'); b.className = 'abtn' + (which === 'L' ? ' main' : '') + (si < 0 ? ' empty' : ''); b.id = 'act' + which;
+    if (si >= 0) b.style.borderColor = POWERS[save.power].c;
+    const cv = document.createElement('span'); cv.className = 'cdv';
+    const tg = document.createElement('span'); tg.className = 'tag'; tg.textContent = isTouch ? (which === 'L' ? '공격' : '기술') : (which === 'L' ? '🖱️ 왼쪽' : '🖱️ 오른쪽');
+    const n = document.createElement('span'); n.className = 'an'; n.textContent = si < 0 ? (isTouch ? '＋ 넣기' : '카메라') : skillShort(si);
+    const ct = document.createElement('span'); ct.className = 'cdt';
+    b.append(cv, tg, n, ct);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      if (e.pointerType === 'mouse' || si < 0){ openBind(); return; }
+      startAimDrag(e, slot); aimDrag.hold = which; b.classList.add('on');
+      castSlot(slot);
+    });
+    const ed = document.createElement('button'); ed.className = 'aedit'; ed.textContent = '✏️'; ed.title = '기술 바꾸기';
+    ed.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openBind(); });
+    w.append(b, ed); box.append(w);
+  });
+}
+function actPadCooldown(){
+  ['L','R'].forEach(which => {
+    const el = document.getElementById('act' + which); if (!el) return;
+    const slot = bindSlot(which), si = slot >= 0 ? save.slots[slot] : -1;
+    if (si < 0){ el.querySelector('.cdt').textContent = ''; el.querySelector('.cdv').style.height = '0'; return; }
+    const cd = Math.max(0, G.cds[si]);
+    el.querySelector('.cdv').style.height = (cd/SK(si).cd*100) + '%';
+    el.querySelector('.cdt').textContent = cd > 0.05 ? (cd >= 1 ? Math.ceil(cd) : cd.toFixed(1)) : '';
+  });
+}
+/* ---- game controller (Gamepad API) ---- */
+const PAD = {on:false};
+function readPad(){
+  const list = navigator.getGamepads ? navigator.getGamepads() : []; let gp = null;
+  for (const g of list) if (g && g.connected){ gp = g; break; }
+  if (!gp) return null;
+  const dz = v => Math.abs(v) < 0.18 ? 0 : v;
+  const s = {lx:dz(gp.axes[0]||0), ly:dz(gp.axes[1]||0), rx:dz(gp.axes[2]||0), b:gp.buttons.map(x => x && (x.pressed || x.value > 0.5))};
+  if (s.lx || s.ly || s.rx || s.b.some(Boolean)){ if (!PAD.on){ PAD.on = true; toast('🎮 게임패드 연결! A=큰 기술, B=작은 기술, X·Y·LB·RB·LT·RT = 1~6번 칸', '#58d3ff', 3200); } }
+  return s;
+}
+addEventListener('mousemove', e => { if (PAD.on && e.target === canvas && (Math.abs(e.movementX) + Math.abs(e.movementY)) > 3) PAD.on = false; });
 $('#bMusic').onclick = toggleMusic; musicLabel();
 function resetLabel(){ if (FREE_RESET){ $('#bReset').textContent = '처음부터 (무제한)'; $('#bReset').disabled = false; return; } const left = MAX_RESETS - (save.resets|0); $('#bReset').textContent = `처음부터 (${Math.max(0,left)}번)`; $('#bReset').disabled = left <= 0; }
 $('#bReset').onclick = () => { if (!FREE_RESET && (save.resets|0) >= MAX_RESETS) return; $('#resetLeft').textContent = FREE_RESET ? '준상이는 처음부터 하기를 몇 번이든 할 수 있어요!' : `다시 시작은 한 사람당 ${MAX_RESETS}번까지예요. 지금 하면 ${MAX_RESETS - (save.resets|0) - 1}번 남아요.`; $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pReset').hidden = false; };
@@ -8467,6 +8595,7 @@ function updatePlayer(dt){
   if (keys.has('a') || keys.has('arrowleft')) ix -= 1;
   if (keys.has('d') || keys.has('arrowright')) ix += 1;
   if (joy.id !== null){ ix += joy.dx; iz += joy.dy; }
+  const gp = readPad(); if (gp){ ix += gp.lx; iz += gp.ly; if (gp.rx) G.camYaw -= gp.rx*dt*2.4; }
   if (keys.has('q')) G.camYaw += dt*2.2;
   if (keys.has('e')) G.camYaw -= dt*2.2;
   const L = Math.hypot(ix, iz);
@@ -8483,10 +8612,12 @@ function updatePlayer(dt){
   updateAim();
   if (mouse.down) castSlot(mouseSlot(save.mouseL, 0));
   if (mouse.rcast) castSlot(mouseSlot(save.mouseR, -1));
+  if (aimDrag && aimDrag.hold) castSlot(aimDrag.slot, aimDragTarget());
+  if (gp){ if (gp.b[0]) castSlot(bindSlot('L')); if (gp.b[1] && bindSlot('R') >= 0) castSlot(bindSlot('R')); [2,3,4,5,6,7].forEach((bi, k) => { if (gp.b[bi]) castSlot(k); }); }
   if (isTouch){ let near = false; G.mobs.forEach(m => { if (mobAlive(m) && Math.hypot(m.x-me.x, m.z-me.z) < 14 + MOBS[m.t].r) near = true; }); if (near) castSlot(0); }
   const ax = G.aim.x - me.x, az = G.aim.z - me.z;
   if (mvx || mvz) G.moveRy = Math.atan2(mvx, mvz);
-  if (isTouch && !save.autoAim){ if (mvx || mvz) me.ry = Math.atan2(mvx, mvz); }
+  if ((isTouch || PAD.on) && !save.autoAim){ if (mvx || mvz) me.ry = Math.atan2(mvx, mvz); }
   else if (Math.hypot(ax,az) > 0.3) me.ry = Math.atan2(ax, az);
   updateAimIndicator();
   const h = G.hero; h.position.set(me.x, me.y, me.z);
@@ -8691,6 +8822,7 @@ function updateHud(force){
     el.querySelector('.cdt').textContent = cd > 0.05 ? (cd >= 1 ? Math.ceil(cd) : cd.toFixed(1)) : '';
     el.classList.toggle('cool', cd > 0.05);
   });
+  actPadCooldown();
   // who
   const who = $('#who'); who.replaceChildren();
   const h = document.createElement('div'); h.style.color = 'var(--dim)'; h.textContent = roomOn() ? `이 월드에 ${G.others.size+1}명` : '혼자 모드'; who.append(h);
