@@ -6164,9 +6164,37 @@ function makeHero(pi, name, isMe, role){
 
 /* ---------- CC0 model packs: KayKit Skeletons / Medieval Hexagon / Halloween Bits by Kay Lousberg (kaylousberg.com) ---------- */
 const XM = {ready:false, skel:{}, props:{}};
-const XM_FILES = {warrior:'models/skel_warrior.glb', minion:'models/skel_minion.glb', mage:'models/skel_mage.glb', medieval:'models/medieval.glb', spooky:'models/spooky.glb'};
+const XM_FILES = {warrior:'models/skel_warrior.glb', minion:'models/skel_minion.glb', mage:'models/skel_mage.glb', medieval:'models/medieval.glb', spooky:'models/spooky.glb',
+  q_spider:'models/q_spider.glb', q_bat:'models/q_bat.glb', q_dragon:'models/q_dragon.glb', q_wolf:'models/q_wolf.glb'};
 // which mobs wear a rigged skeleton model (others keep their hand-built shapes)
 const MOB_SKIN = {4:'minion', 5:'warrior', 7:'mage', 12:'mage', 14:'minion', 16:'warrior', 17:'warrior'};
+// animated animals from Quaternius (CC0): spiders, wolves, bats, dragons
+//   main = material that takes the mob's colour; size = how big vs. the mob radius; rot = turn so it faces +z
+const MOB_ANIMAL = {0:'q_spider', 2:'q_spider', 13:'q_spider', 6:'q_wolf', 11:'q_wolf', 15:'q_bat', 8:'q_dragon', 19:'q_dragon'};
+const ANIMAL = {
+  q_spider:{main:['Material'],  size:1.05, rot:0, w:5.9},
+  q_wolf:  {main:['Wolf'],      size:1.25, rot:Math.PI/2, w:10},
+  q_bat:   {main:['Main'],      size:1.15, rot:0, w:2.9},
+  q_dragon:{main:['Main'],      size:1.05, rot:0, w:3.6},
+};
+function animalMob(body, gl, M, s, key){
+  const A = ANIMAL[key], root = THREE.SkeletonUtils.clone(gl.scene), tint = new THREE.Color(M.c), mats = {};
+  root.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false;
+    const src = o.material, k = src.name + (o.isSkinnedMesh ? 's' : '');
+    if (!mats[k]){ const main = A.main.includes(src.name), c = main ? tint.clone() : src.color.clone();
+      if (!main && src.name !== 'Eyes' && src.name !== 'Black') c.lerp(tint, 0.25);
+      mats[k] = litMat({color:c, roughness:0.55, skinning:!!o.isSkinnedMesh, emissive:main ? tint : new THREE.Color('#000'), emissiveIntensity:M.boss ? 0.25 : 0.08}); }
+    o.material = mats[k]; });
+  // eyes glow a little so they read from the camera
+  root.traverse(o => { if (o.isMesh && o.material && /Eyes/.test(o.material.name || '')) o.material = new THREE.MeshBasicMaterial({color:M.boss ? '#ff4a3a' : '#ffe14d', skinning:!!o.isSkinnedMesh}); });
+  const k = s * A.size * 2 / A.w;   // A.w = model width in its own units root.scale.setScalar(k); root.rotation.y = A.rot;
+  const mixer = new THREE.AnimationMixer(root), acts = {}, names = {};
+  for (const c of gl.animations){ const short = c.name.replace(/^.*\|/, '').replace(/^[A-Za-z]+_/, ''); acts[short] = mixer.clipAction(c); }
+  const idle = acts.Idle ? 'Idle' : acts.Flying ? 'Flying' : null, walk = acts.Walk ? 'Walk' : acts.Walking ? 'Walking' : idle;
+  const atk = acts.Attack || null; if (atk){ atk.setLoop(THREE.LoopOnce); atk.clampWhenFinished = false; }
+  if (idle) acts[idle].play();
+  body.add(root); body.userData.skin = {mixer, acts, atk, cur:idle, atkT:0, names:{idle, walk, run:walk}};
+}
 const xmLit = {};
 function xmLambert(o, skinned){
   const src = o.material; if (!src) return;
@@ -6215,7 +6243,7 @@ function skinMob(body, gl, M, s){
 }
 function animSkin(b, dt, moving, fast, near){
   const S = b.userData.skin; if (!S) return;
-  const want = moving ? (fast ? 'Running_A' : 'Walking_A') : 'Idle';
+  const N = S.names, want = N ? (moving ? (fast ? N.run : N.walk) : N.idle) : moving ? (fast ? 'Running_A' : 'Walking_A') : 'Idle';
   if (want !== S.cur && S.acts[want]){ const a = S.acts[want], o = S.acts[S.cur]; a.reset().play(); if (o) a.crossFadeFrom(o, 0.2, false); S.cur = want; }
   S.atkT -= dt; if (near && S.atk && S.atkT <= 0){ S.atkT = 1.4; S.atk.reset().setEffectiveWeight(1).fadeIn(0.08).play(); }
   S.mixer.update(dt);
@@ -6226,7 +6254,9 @@ function makeMob(t){
   const M = MOBS[t], s = M.r, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const eye = (x,y,z,r) => { body.add(mesh(G_SPHERE, mat('#fff'), r,r,r*0.6, x,y,z)); body.add(mesh(G_SPHERE, mat('#111'), r*0.55,r*0.55,r*0.4, x,y,z+r*0.4)); };
   const SKN = XM.ready && XM.skel[MOB_SKIN[t]];
+  const ANI = !SKN && XM.ready && XM.skel[MOB_ANIMAL[t]];
   if (SKN){ skinMob(body, SKN, M, s); }
+  else if (ANI){ animalMob(body, ANI, M, s, MOB_ANIMAL[t]); }
   else if (M.m === 'spider'){
     const sm = mat(M.c, {p:{emissive:new THREE.Color('#2a0a3a'), emissiveIntensity:0.3}});
     body.add(mesh(G_SPHERE, sm, s*0.85, s*0.7, s*1.0, 0, s*0.8, -s*0.6));
