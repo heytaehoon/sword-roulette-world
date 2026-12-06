@@ -81,6 +81,14 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 .item .ik{position:absolute;left:4px;top:1px;font-size:10px;color:#ffffffaa}
 .vilshop{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;background:#1a1530dd;border:2px solid #ffd23f66;border-radius:14px;padding:8px 10px;z-index:6}
 .vilshop .vh{font-family:var(--display);color:#ffd98a;font-size:16px}
+.ach{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:#0004;border:2px solid #ffffff14;border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.ach.ready{border-color:#ffd23f;background:#ffd23f18}
+.ach.got{opacity:.6}
+.ach .ae{font-size:28px;text-align:center}
+.ach .at{font-family:var(--display);font-size:17px}
+.abar{height:6px;border-radius:9px;background:#0006;overflow:hidden;margin-top:4px}
+.abar i{display:block;height:100%;background:linear-gradient(90deg,#4ade80,#ffd23f)}
+.glowbtn{border-color:#ffd23f !important;color:#ffd23f !important;box-shadow:0 0 12px #ffd23f88}
 .compbox{background:linear-gradient(90deg,#16283a,#1e2a48);border:2px solid #7aa2ff66;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .compbox .fh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .compbox .ft{font-family:var(--display);font-size:22px;color:#bcd2ff}
@@ -215,6 +223,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
     <div class="btns">
       <button class="ghost" id="bShop">상점 (B)</button>
       <button class="ghost" id="bWorld">월드 (M)</button>
+      <button class="ghost" id="bAch">🏅 업적</button>
       <button class="ghost" id="bAim">조준: 수동 (T)</button>
       <button class="ghost" id="bMusic">🔊 음악 (N)</button>
       <button class="ghost" id="bMouse">🖱️ 마우스</button>
@@ -285,6 +294,12 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 </div>
 
 <!-- Worlds -->
+<div class="panel" id="pAch" hidden>
+  <div class="pbox" style="width:min(620px,100%)">
+    <div class="phead"><h2>🏅 업적</h2><span class="gold" id="achCount"></span><button class="ghost" id="bAchX">닫기</button></div>
+    <div class="pbody" id="achList"></div>
+  </div>
+</div>
 <div class="panel" id="pWorld" hidden>
   <div class="pbox" style="width:min(520px,100%)">
     <div class="phead"><h2>월드 이동</h2><button class="ghost" id="bWorldX">닫기</button></div>
@@ -6719,7 +6734,7 @@ addEventListener('keydown', e => {
   if (k === 't') toggleAim();
   if (k === 'n') toggleMusic();
   if (k === 'g'){ save.glow = save.glow === false; persist(); toast(save.glow === false ? '빛 효과 끔 (G)' : '빛 효과 켬 (G)', '#fff', 1200); }
-  if (k === 'escape') { $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pReset').hidden = true; $('#pMouse').hidden = true; }
+  if (k === 'escape') { $('#pShop').hidden = true; $('#pWorld').hidden = true; $('#pReset').hidden = true; $('#pMouse').hidden = true; $('#pAch').hidden = true; }
 });
 addEventListener('keyup', e => { keys.delete(keyOf(e)); keys.delete((e.key || '').toLowerCase()); });
 addEventListener('blur', () => { keys.clear(); mouse.down = false; mouse.rdown = false; mouse.rcast = false; });
@@ -6913,7 +6928,7 @@ $('#bResetNo').onclick = () => { $('#pReset').hidden = true; };
 $('#bResetYes').onclick = () => {
   if (!FREE_RESET && (save.resets|0) >= MAX_RESETS) return;
   const keepName = save.name, keepAim = save.autoAim, used = (save.resets|0) + 1;
-  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, gem:0, wpn:0, wpnLuck:0, secret:[], comp:null, items:{p:1, b:1, s:0}, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
+  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, gem:0, wpn:0, wpnLuck:0, secret:[], comp:null, items:{p:1, b:1, s:0}, st:{}, ach:[], skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
   persist();
   $('#pReset').hidden = true; G.on = false; $('#hud').hidden = true; $('#dead').hidden = true;
   G.mobs.forEach(m=>scene.remove(m.mesh)); G.mobs.clear();
@@ -7642,7 +7657,7 @@ function buildVillages(wi){
 }
 function vilIn(){ for (const v of G.vil) if (Math.hypot(G.me.x - v.x, G.me.z - v.z) < VIL_R) return v; return null; }
 function captureVillage(v){
-  v.cap = true; v.p = 1; v.flagM.color.set(POWERS[save.power].c); v.ring.material = glowMat(POWERS[save.power].c, 0.6); v.beam.visible = false; v.prog.visible = false;
+  v.cap = true; v.p = 1; bump('v'); v.flagM.color.set(POWERS[save.power].c); v.ring.material = glowMat(POWERS[save.power].c, 0.6); v.beam.visible = false; v.prog.visible = false;
   const M = WORLDS[G.world].mobs.map(t => MOBS[t]), gold = Math.round(M.reduce((a, m) => a + m.gold, 0) * 40 * (1 + G.world*0.5));
   save.gold += gold; addXp(Math.round(M[0].xp * 6));
   const it = ITEMS[Math.floor(Math.random()*ITEMS.length)], n = 1 + (Math.random() < 0.4 ? 1 : 0);
@@ -7770,7 +7785,7 @@ function defendLocal(dt){
     if (Array.isArray(s) && s.length >= 6){ DF.hp = clamp(num(s[0]), 0, DEF_HP); DF.t = num(s[1]); DF.wave = num(s[2]); const ov = num(s[3]); if (!ov && DF.over) DF.towers.forEach(t => worldGroup.remove(t.g)), DF.towers = []; DF.over = ov; DF.overT = num(s[4]); DF.waveT = num(s[5]); } }
   if (DF.over && DF.seenOver !== DF.over){
     DF.seenOver = DF.over; const tier = siegeTier(save.lvl);
-    if (DF.over === 1){ const gold = 3000*(tier + 1), gems = 3 + tier; save.gold += gold; save.gem = (save.gem|0) + gems; persist(); sfx.levelup(); setTimeout(() => sfx.levelup(), 300);
+    if (DF.over === 1){ bump('dw'); const gold = 3000*(tier + 1), gems = 3 + tier; save.gold += gold; save.gem = (save.gem|0) + gems; persist(); sfx.levelup(); setTimeout(() => sfx.levelup(), 300);
       burst(DEF_CORE[0], 5, DEF_CORE[1], '#58d3ff', 50, 2.2); toast(`🏆 15분 동안 성을 지켰어요! +${fmt(gold)} 골드 · 💎 ${gems}`, '#ffd23f', 5000); }
     else { const gold = 80*Math.max(1, DF.wave)*(tier + 1); save.gold += gold; persist(); beep(140, 0.4, 0.08); toast(`💥 수정이 부서졌어요… 웨이브 ${DF.wave}까지 버텼어요 (+${fmt(gold)} 골드) · 곧 다시 시작해요`, '#ff8a8a', 5000); }
     updateHud(true);
@@ -7892,16 +7907,72 @@ function teamLocal(dt){
   G.others.forEach(o => paint(o.mesh.userData, TM_C[teamOf(o)]));
   if (TM.over && TM.seen !== TM.over){ TM.seen = TM.over; const tier = siegeTier(save.lvl), win = TM.over === me;
     const gold = (win ? 2500 : 800)*(tier + 1), gems = win ? 2 + tier : 0; save.gold += gold; save.gem = (save.gem|0) + gems; persist(); updateHud(true);
-    if (win){ sfx.levelup(); setTimeout(() => sfx.levelup(), 300); burst(G.me.x, 3, G.me.z, TM_C[me], 50, 2); }
+    if (win){ bump('tw'); sfx.levelup(); setTimeout(() => sfx.levelup(), 300); burst(G.me.x, 3, G.me.z, TM_C[me], 50, 2); }
     toast(win ? `🏆 ${TM_N[me]} 팀 승리! +${fmt(gold)} 골드 · 💎 ${gems}` : `😢 ${TM_N[TM.over]} 팀이 이겼어요… +${fmt(gold)} 골드 · 곧 다시 시작해요`, win ? '#ffd23f' : '#ff8a8a', 5000); }
   if (!TM.over && TM.seen){ TM.seen = 0; toast('🚩 새 판 시작! 깃발을 많이 차지해요', '#ffffff', 2200); }
 }
+
+/* ================= ACHIEVEMENTS (업적): goals with gold / gem rewards ================= */
+if (!save.st || typeof save.st !== 'object') save.st = {};
+if (!Array.isArray(save.ach)) save.ach = [];
+const stat = k => save.st[k]|0;
+function bump(k, n=1){ save.st[k] = stat(k) + n; saveTimer = 1; }
+const ACH = [
+  {id:'k10',  e:'🗡️', n:'첫 사냥꾼',      d:'몬스터 10마리 잡기',        v:() => stat('k'), goal:10,   gold:300},
+  {id:'k100', e:'⚔️', n:'몬스터 사냥꾼',   d:'몬스터 100마리 잡기',       v:() => stat('k'), goal:100,  gold:1500},
+  {id:'k1000',e:'🏹', n:'전설의 사냥꾼',   d:'몬스터 1,000마리 잡기',     v:() => stat('k'), goal:1000, gold:10000, gem:5},
+  {id:'b1',   e:'👑', n:'보스 사냥',       d:'보스 1마리 잡기',           v:() => stat('b'), goal:1,    gold:800},
+  {id:'b10',  e:'🐉', n:'보스 헌터',       d:'보스 10마리 잡기',          v:() => stat('b'), goal:10,   gold:6000, gem:5},
+  {id:'lv10', e:'⭐', n:'초보 탈출',       d:'레벨 10 달성',              v:() => save.lvl, goal:10, gold:1000},
+  {id:'lv30', e:'🌟', n:'강한 검사',       d:'레벨 30 달성',              v:() => save.lvl, goal:30, gold:5000, gem:3},
+  {id:'lv50', e:'💫', n:'하늘의 검사',     d:'레벨 50 달성',              v:() => save.lvl, goal:50, gold:15000, gem:8},
+  {id:'v1',   e:'🚩', n:'첫 부락',         d:'부락 1곳 점령',             v:() => stat('v'), goal:1, gold:500},
+  {id:'v10',  e:'🏘️', n:'부락의 주인',     d:'부락 10번 점령',            v:() => stat('v'), goal:10, gold:4000, gem:2},
+  {id:'dw',   e:'🛡️', n:'성의 수호자',     d:'우리 성 지키기 승리',        v:() => stat('dw'), goal:1, gold:3000, gem:3},
+  {id:'tw',   e:'🏆', n:'팀의 영웅',       d:'팀 깃발전 승리',            v:() => stat('tw'), goal:1, gold:2500, gem:2},
+  {id:'f5',   e:'🔨', n:'대장장이',        d:'무기 +5 강화',              v:() => save.wpn|0, goal:5, gold:2000},
+  {id:'f10',  e:'⚒️', n:'전설의 대장장이', d:'무기 +10 강화',             v:() => save.wpn|0, goal:10, gold:8000, gem:5},
+  {id:'s3',   e:'🔮', n:'비밀 탐험가',     d:'비밀의 방 3곳 찾기',         v:() => save.secret.length, goal:3, gold:3000},
+  {id:'s7',   e:'🗝️', n:'비밀의 주인',     d:'비밀의 방 7곳 모두 찾기',    v:() => save.secret.length, goal:7, gold:12000, gem:8},
+  {id:'c1',   e:'🤝', n:'첫 동료',         d:'동료 데려오기',             v:() => save.comp ? 1 : 0, goal:1, gold:500},
+  {id:'c10',  e:'💞', n:'최고의 동료',     d:'동료 레벨 10 만들기',        v:() => save.comp ? save.comp.lv|0 : 0, goal:10, gold:6000, gem:3},
+];
+let achT = 0;
+function achDone(a){ return a.v() >= a.goal; }
+function checkAch(dt){
+  achT -= dt; if (achT > 0) return; achT = 1;
+  const ready = ACH.filter(a => achDone(a) && !save.ach.includes(a.id));
+  const b = $('#bAch'); if (b) b.textContent = ready.length ? `🏅 업적 (${ready.length}!)` : '🏅 업적';
+  if (b) b.classList.toggle('glowbtn', ready.length > 0);
+  ready.forEach(a => { if (!(G.achSeen || (G.achSeen = new Set())).has(a.id)){ G.achSeen.add(a.id); toast(`🏅 업적 달성! ${a.e} ${a.n} · 업적에서 보상 받기`, '#ffd23f', 2600); beep(1200, 0.1, 0.04); } });
+}
+function renderAch(){
+  const box = $('#achList'); box.replaceChildren();
+  $('#achCount').textContent = `${save.ach.length} / ${ACH.length}`;
+  ACH.forEach(a => {
+    const got = save.ach.includes(a.id), done = achDone(a), v = Math.min(a.v(), a.goal);
+    const row = document.createElement('div'); row.className = 'ach' + (got ? ' got' : done ? ' ready' : '');
+    const e = document.createElement('div'); e.className = 'ae'; e.textContent = a.e;
+    const info = document.createElement('div'); info.className = 'ai';
+    const t = document.createElement('div'); t.className = 'at'; t.textContent = a.n;
+    const d = document.createElement('div'); d.className = 'help'; d.textContent = `${a.d} · ${fmt(v)} / ${fmt(a.goal)} · 보상 ${fmt(a.gold)} 골드${a.gem ? ` + 💎 ${a.gem}` : ''}`;
+    const bar = document.createElement('div'); bar.className = 'abar'; const i = document.createElement('i'); i.style.width = (v/a.goal*100) + '%'; bar.append(i);
+    info.append(t, d, bar);
+    const b = document.createElement('button'); b.className = 'sbtn buy';
+    if (got){ b.textContent = '받음 ✓'; b.disabled = true; }
+    else if (done){ b.textContent = '보상 받기!'; b.onclick = () => { if (save.ach.includes(a.id)) return; save.ach.push(a.id); save.gold += a.gold; save.gem = (save.gem|0) + (a.gem|0); persist(); sfx.levelup(); toast(`${a.e} ${a.n} 보상! +${fmt(a.gold)} 골드${a.gem ? ` · 💎 ${a.gem}` : ''}`, '#ffd23f', 2200); renderAch(); updateHud(true); achT = 0; }; }
+    else { b.textContent = '진행 중'; b.disabled = true; }
+    row.append(e, info, b); box.append(row);
+  });
+}
+$('#bAch').onclick = () => { const p = $('#pAch'); p.hidden = !p.hidden; if (!p.hidden){ $('#pShop').hidden = true; $('#pWorld').hidden = true; renderAch(); } };
+$('#bAchX').onclick = () => { $('#pAch').hidden = true; };
 
 /* ================= REWARDS ================= */
 function reward(t, x, z){
   const M = MOBS[t];
   const gold = Math.round(M.gold * rnd(0.85, 1.15) * (buffOn('gold') ? 2 : 1) * underdog().g * (hasSecret(1) ? 1.4 : 1) * (1 + 0.1*vilCount()) * (myComp() && COMPS[myComp().i].k === 'miner' ? 1.25 : 1));
-  save.gold += gold; addXp(M.xp);
+  save.gold += gold; addXp(M.xp); bump(M.boss ? 'b' : 'k'); if (M.boss) bump('k');
   const n = M.boss ? 25 : 3;
   for (let i=0;i<n;i++){
     const c = mesh(G_CYL, mat('#ffd23f', {p:{emissive:new THREE.Color('#aa7700'), emissiveIntensity:0.5}}), 0.3, 0.08, 0.3, x+rnd(-1,1), 1, z+rnd(-1,1));
@@ -8364,6 +8435,7 @@ function tick(now){
   updateVillages(sdt);
   defendLocal(sdt);
   teamLocal(sdt);
+  checkAch(dt);
   updateCamera(dt);
   sun.position.set(G.me.x + 25, 60, G.me.z + 18); sun.target.position.set(G.me.x, 0, G.me.z); updateLook(dt);
   updateNums(dt);
