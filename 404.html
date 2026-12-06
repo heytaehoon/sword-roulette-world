@@ -77,10 +77,17 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 .items{position:fixed;right:12px;bottom:96px;display:flex;flex-direction:column;gap:6px;z-index:6}
 .item{position:relative;width:54px;height:54px;border-radius:14px;background:#1a1530cc;border:2px solid #ffffff2a;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;padding:0}
 .item:disabled{opacity:.4}
+.item.aunt{border-color:#ff7ac8}
+.item.god{position:fixed;right:12px;bottom:280px;width:64px;height:64px;font-size:30px;border-color:#ffd23f;z-index:6}
 .item .in{position:absolute;right:4px;bottom:1px;font-size:13px;font-weight:800}
 .item .ik{position:absolute;left:4px;top:1px;font-size:10px;color:#ffffffaa}
 .vilshop{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;background:#1a1530dd;border:2px solid #ffd23f66;border-radius:14px;padding:8px 10px;z-index:6}
 .vilshop .vh{font-family:var(--display);color:#ffd98a;font-size:16px}
+.dgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%}
+.dcell{background:#0005;border:3px solid #ffffff18;border-radius:14px;padding:10px 4px;transition:transform .08s}
+.dcell.on{border-color:#ffd23f;background:#ffd23f2a;transform:scale(1.08)}
+.dcell .de{font-size:30px}
+.dcell .dn{font-size:13px;margin-top:2px}
 .ach{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:#0004;border:2px solid #ffffff14;border-radius:12px;padding:8px 10px;margin-bottom:6px}
 .ach.ready{border-color:#ffd23f;background:#ffd23f18}
 .ach.got{opacity:.6}
@@ -294,6 +301,16 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 </div>
 
 <!-- Worlds -->
+<div class="panel" id="pDaily" hidden>
+  <div class="pbox" style="width:min(460px,100%)">
+    <div class="phead"><h2>🎁 매일 보상 룰렛</h2></div>
+    <div class="pbody" style="align-items:center;text-align:center">
+      <div class="dgrid" id="dailyGrid"></div>
+      <div class="help" id="dailyMsg" style="font-size:16px;margin:8px 0"></div>
+      <button class="big" id="bDaily">돌리기!</button><button class="big" id="bDailyOk" hidden>좋아요!</button>
+    </div>
+  </div>
+</div>
 <div class="panel" id="pAch" hidden>
   <div class="pbox" style="width:min(620px,100%)">
     <div class="phead"><h2>🏅 업적</h2><span class="gold" id="achCount"></span><button class="ghost" id="bAchX">닫기</button></div>
@@ -5591,7 +5608,7 @@ const ROLES = [
   {n:'힐러', e:'💚', c:'#5ff0a0', d:'주변 가족 체력을 계속 채워줘요 · 공격력 -25%', atk:0.75, hp:1, def:1},
 ];
 const myRole = () => ROLES[save.role] || ROLES[0];
-const maxHp = () => Math.round((100 + (save.lvl-1)*22) * (save.role >= 0 && save.role <= 2 ? myRole().hp : 1) * (hasSecret(3) ? 1.3 : 1) * (window.SRW_DAD === true ? 3 : 1));
+const maxHp = () => Math.round((100 + (save.lvl-1)*22) * (save.role >= 0 && save.role <= 2 ? myRole().hp : 1) * (hasSecret(3) ? 1.3 : 1));
 
 /* ================= ROOM (multiplayer) ================= */
 let room = null, roomDead = false, myPeer = null;
@@ -6692,7 +6709,8 @@ function enterGame(){
   if (save.lvl < WORLDS[G.world].lv) G.world = 0;
   switchWorld(G.world, true);
   rebuildHero(); renderSlots(); updateHud(true); checkFreeSpin();
-  if (DAD) setTimeout(()=>toast('💪 아빠 파워! 공격 ×3 · 체력 ×3 · 받는 피해 절반 · 기술 더 빨리', '#ffd23f', 3500), 1200);
+  setTimeout(openDaily, 2200);
+  if (DAD) setTimeout(()=>toast('💪 아빠만의 비밀 무기: 오른쪽 💪 버튼(V)을 누르면 20초 동안 신이 돼요!', '#ffd23f', 3800), 1200);
   if (!roomOn()) setTimeout(()=>{ if (!roomOn()) toast('혼자 모드 (친구와 하려면 같은 링크로 들어와요)', '#aaa3cf', 3500); }, 2500);
 }
 function rebuildHero(){
@@ -7049,7 +7067,7 @@ const BUFFS = [
 const BUFF_TIME = 30;
 const buffOn = k => G.buff && G.buff.k === k && G.buff.t > 0;
 function giveBuff(){ const b = BUFFS[Math.floor(Math.random()*BUFFS.length)]; G.buff = {k:b.k, n:b.n, t:BUFF_TIME}; setTimeout(()=>toast('랜덤 버프! ' + b.n + ' (30초)', '#58d3ff', 2200), 1900); }
-function powerMult(si, lv){ return (buffOn('atk') ? 1.5 : 1) * (G.me.focusT > 0 ? 1.5 : 1) * (G.me.giantT > 0 ? 1.4 : 1) * (G.me.esperT > 0 ? 1.6 : 1) * (save.role >= 0 ? myRole().atk : 1) * TIERS[POWERS[save.power].t].m * (1 + 0.08*(save.lvl-1)) * (1 + 0.22*((lv||save.skills[si])-1)) * wpnMult() * (hasSecret(6) ? 1.2 : 1) * (DAD ? 3 : 1); }
+function powerMult(si, lv){ return (buffOn('atk') ? 1.5 : 1) * (G.me.focusT > 0 ? 1.5 : 1) * (G.me.giantT > 0 ? 1.4 : 1) * (G.me.esperT > 0 ? 1.6 : 1) * (save.role >= 0 ? myRole().atk : 1) * TIERS[POWERS[save.power].t].m * (1 + 0.08*(save.lvl-1)) * (1 + 0.22*((lv||save.skills[si])-1)) * wpnMult() * (hasSecret(6) ? 1.2 : 1) * (godOn() ? 5 : 1) * (auntOn() ? 2.5 : 1); }
 function mobAlive(m){ return !m.gone && displayHp(m) > 0; }
 function sumD(id){
   let s = G.d[id] || 0;
@@ -7225,7 +7243,7 @@ function castSlot(i, aimAt){
   if (!G.on || G.me.dead) return;
   const si = save.slots[i]; if (si < 0 || !save.skills[si]) return;
   if (G.cds[si] > 0) return;
-  G.cds[si] = SK(si).cd * (buffOn('cd') || G.me.focusT > 0 ? 0.6 : 1) * (hasSecret(6) ? 0.85 : 1) * (DAD ? 0.6 : 1);
+  G.cds[si] = SK(si).cd * (buffOn('cd') || G.me.focusT > 0 ? 0.6 : 1) * (hasSecret(6) ? 0.85 : 1) * (godOn() ? 0.35 : 1) * (auntOn() ? 0.6 : 1);
   updateAim();
   if (aimAt){ G.aim.x = aimAt.x; G.aim.z = aimAt.z; }
   const origin = {x:G.me.x, z:G.me.z};
@@ -7383,7 +7401,7 @@ if (!Number.isFinite(save.wpnLuck)) save.wpnLuck = 0;
 function wpnLv(){ return clamp(save.wpn|0, 0, WPN_MAX); }
 function wpnMult(){ return 1 + WPN_ATK * wpnLv(); }
 const FAMILY_FORGE = 15;
-const DAD = window.SRW_DAD === true;   // 아빠(태훈) 계정은 늘 세게: 공격 ×3, 체력 ×3, 받는 피해 -50%, 대기시간 -40%
+const DAD = window.SRW_DAD === true;   // 아빠(태훈) 계정만: 💪 아빠 파워 버튼(V)으로 20초 동안 신 모드
 function forgeChance(){ const L = wpnLv(); return L >= WPN_MAX ? 0 : Math.min(100, WPN_CHANCE[L] + (save.wpnLuck|0) + (window.SRW_FAMILY === true ? FAMILY_FORGE : 0)); }
 let forging = false;
 function renderForge(){
@@ -7968,6 +7986,106 @@ function renderAch(){
 $('#bAch').onclick = () => { const p = $('#pAch'); p.hidden = !p.hidden; if (!p.hidden){ $('#pShop').hidden = true; $('#pWorld').hidden = true; renderAch(); } };
 $('#bAchX').onclick = () => { $('#pAch').hidden = true; };
 
+/* ================= DAILY REWARD (매일 보상 룰렛): one free spin per day ================= */
+const DAILY = [
+  {e:'🪙', n:'골드', g:800,  w:22}, {e:'💰', n:'골드 많이', g:2500, w:14}, {e:'🏦', n:'골드 왕창', g:8000, w:4},
+  {e:'💎', n:'보석', gem:1, w:16}, {e:'💎', n:'보석 3개', gem:3, w:7},
+  {e:'🧪', n:'물약 2개', it:'p', c:2, w:15}, {e:'💣', n:'폭탄 2개', it:'b', c:2, w:14}, {e:'🎰', n:'공짜 행운 룰렛', fs:1, w:2},
+];
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+let dailyBusy = false;
+function openDaily(){
+  if (save.daily === today()) return;
+  const box = $('#dailyGrid'); box.replaceChildren();
+  DAILY.forEach((p, i) => { const c = document.createElement('div'); c.className = 'dcell'; c.id = 'dc' + i; c.innerHTML = `<div class="de">${p.e}</div><div class="dn">${p.n}${p.g ? '<br>' + fmt(p.g*(siegeTier(save.lvl) + 1)) : ''}</div>`; box.append(c); });
+  $('#dailyMsg').textContent = '하루에 한 번 공짜로 돌려요!'; $('#bDaily').disabled = false; $('#bDaily').hidden = false; $('#bDailyOk').hidden = true;
+  $('#pDaily').hidden = false;
+}
+$('#bDaily').onclick = () => {
+  if (dailyBusy || save.daily === today()) return; dailyBusy = true; $('#bDaily').disabled = true;
+  const tot = DAILY.reduce((a, p) => a + p.w, 0); let r = Math.random()*tot, pick = 0; for (let i = 0; i < DAILY.length; i++){ r -= DAILY[i].w; if (r < 0){ pick = i; break; } }
+  save.daily = today(); persist();
+  const steps = 24 + pick + Math.floor(Math.random()*2)*8; let k = 0;
+  const tickD = () => { DAILY.forEach((_, i) => $('#dc' + i).classList.toggle('on', i === k % DAILY.length)); beep(500 + (k % 8)*60, 0.03, 0.03);
+    if (k >= steps - (steps - pick) % 8 && k % DAILY.length === pick){ finish(); return; } k++; setTimeout(tickD, 60 + Math.max(0, k - steps + 10)*28); };
+  const finish = () => {
+    dailyBusy = false; const p = DAILY[pick], m = siegeTier(save.lvl) + 1;
+    if (p.g) save.gold += p.g*m; if (p.gem) save.gem = (save.gem|0) + p.gem; if (p.it) save.items[p.it] = (save.items[p.it]|0) + p.c; if (p.fs) save.freeSpin = (save.freeSpin|0) + 1;
+    persist(); sfx.levelup(); renderItems(); updateHud(true);
+    $('#dailyMsg').textContent = `🎉 ${p.e} ${p.n}${p.g ? ' ' + fmt(p.g*m) : ''} 받았어요! 내일 또 와요`; $('#bDaily').hidden = true; $('#bDailyOk').hidden = false;
+  };
+  tickD();
+};
+$('#bDailyOk').onclick = () => { $('#pDaily').hidden = true; };
+
+/* ================= 아빠 파워: the dad account can press a button to become a god for 20 seconds ================= */
+const GOD_TIME = 20, GOD_CD = 120;
+G.godT = 0; G.godCd = 0;
+const godOn = () => DAD && G.godT > 0;
+function dadPower(){
+  if (!DAD || !G.on || G.me.dead || G.godT > 0 || G.godCd > 0) return;
+  G.godT = GOD_TIME; G.godCd = GOD_CD; G.me.hp = maxHp();
+  sfx.levelup(); setTimeout(() => sfx.levelup(), 250); setTimeout(() => sfx.gong && sfx.gong(), 500); shake(0.5, 0.5); hitStop(0.15);
+  burst(G.me.x, 2, G.me.z, '#ffd23f', 60, 2.4); burst(G.me.x, 3, G.me.z, '#ffffff', 30, 1.6); boom(G.me.x, G.me.z, 10, save.power);
+  mobsNear(G.me.x, G.me.z, 10).forEach(m => hitMob(m, SKILLS[0].dmg * powerMult(0, 1) * 4, save.power));
+  toast('⚡ 아빠 파워! 20초 동안 신이 됐어요! ⚡', '#ffd23f', 3000);
+}
+let godFx = null;
+function updateGod(dt){
+  if (!DAD) return;
+  if (G.godCd > 0) G.godCd -= dt;
+  const b = $('#bGod');
+  if (b){ b.disabled = G.godT > 0 || G.godCd > 0 || G.me.dead; b.querySelector('.in').textContent = G.godT > 0 ? Math.ceil(G.godT) + '' : G.godCd > 0 ? Math.ceil(G.godCd) + '' : 'GO'; b.classList.toggle('glowbtn', !(G.godT > 0) && !(G.godCd > 0)); }
+  const h = G.hero; if (!h) return;
+  if (G.godT > 0){
+    G.godT -= dt;
+    if (!godFx){ godFx = new THREE.Group();
+      for (const s of [-1, 1]){ const w = mesh(G_CIRCLE, mat('#fff3b0', {basic:1, p:{transparent:true, opacity:0.55, side:THREE.DoubleSide, depthWrite:false}}).clone(), 1.1, 2.2, 1, s*1.1, 2.4, -0.4); w.rotation.y = s*0.5; w.userData.wing = s; godFx.add(w); }
+      const halo = mesh(G_RING, glowMat('#ffd23f').clone(), 0.5, 0.5, 1, 0, 4.1, 0); halo.rotation.x = -Math.PI/2; godFx.add(halo);
+      const pillar = mesh(G_CYL, glowMat('#ffd23f', 0.12).clone(), 1.6, 8, 1.6, 0, 4, 0); godFx.add(pillar);
+      h.userData.body.add(godFx); }
+    godFx.visible = true; const t = performance.now()/1000;
+    godFx.children.forEach(o => { if (o.userData.wing) o.rotation.z = o.userData.wing*(0.45 + Math.sin(t*9)*0.3); });
+    h.userData.body.scale.setScalar(1.45);
+    if (Math.random() < dt*30) glowDot(G.me.x + rnd(-1, 1), rnd(0.5, 4), G.me.z + rnd(-1, 1), Math.random() < 0.5 ? '#ffd23f' : '#ffffff', rnd(0.4, 0.8), 0, 3, 0, 0.6);
+    if (G.godT <= 0){ G.godT = 0; toast('아빠 파워가 끝났어요 (2분 뒤 다시)', '#ffd98a', 1800); }
+  } else if (godFx && godFx.visible){ godFx.visible = false; h.userData.body.scale.setScalar(1); }
+}
+if (DAD){ const box = $('#items'); if (box){ const b = document.createElement('button'); b.id = 'bGod'; b.className = 'item god'; b.title = '아빠 파워 (V): 20초 동안 신이 돼요';
+  b.innerHTML = `<span class="ie">💪</span><span class="in">GO</span>` + (isTouch ? '' : '<span class="ik">V</span>');
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); dadPower(); }); box.parentNode.insertBefore(b, box); } }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (keyOf(e) === 'v') dadPower(); });
+
+/* ================= 고모 파워: an aunt presses a button and 준상 & 준모 (in the same world) get strong for 20 seconds ================= */
+const AUNT = window.SRW_AUNT === true, KID = window.SRW_KID === true, AUNT_TIME = 20, AUNT_CD = 90;
+G.auntT = 0; G.auntCd = 0; G.apSeq = 0; G.apSeen = new Map();
+const auntOn = () => G.auntT > 0;
+function kidsHere(){ let n = 0; G.others.forEach(o => { if (o.pr.kd === 1) n++; }); return n; }
+function auntPower(){
+  if (!AUNT || !G.on || G.auntCd > 0) return;
+  const n = kidsHere();
+  if (!n){ toast('준상이나 준모가 같은 세계에 있어야 해요 (월드 메뉴에서 같은 곳으로 가요)', '#ffb6d9', 2600); return; }
+  G.auntCd = AUNT_CD; G.apSeq = (G.apSeq + 1) % 1000; sendPresence(true);
+  sfx.levelup(); burst(G.me.x, 2.5, G.me.z, '#ff7ac8', 40, 1.8);
+  toast(`💖 고모 파워! 준상이·준모가 20초 동안 세져요!`, '#ff9ad5', 2600);
+}
+function updateAunt(dt){
+  if (G.auntCd > 0) G.auntCd -= dt;
+  const b = $('#bAunt');
+  if (b){ b.disabled = G.auntCd > 0; b.querySelector('.in').textContent = G.auntCd > 0 ? Math.ceil(G.auntCd) + '' : 'GO'; b.classList.toggle('glowbtn', !(G.auntCd > 0)); }
+  // kids: watch the aunts' presses
+  if (KID) G.others.forEach(o => { const v = o.pr.ap; if (typeof v !== 'number') return; const prev = G.apSeen.get(o.peer);
+    if (prev !== undefined && prev !== v && !G.me.dead){ G.auntT = AUNT_TIME; G.me.hp = maxHp(); sfx.levelup(); burst(G.me.x, 2.5, G.me.z, '#ff7ac8', 50, 2); shake(0.3, 0.3);
+      toast(`💖 ${o.name} 고모가 고모 파워를 줬어요! 20초 동안 엄청 세져요!`, '#ff9ad5', 3000); }
+    G.apSeen.set(o.peer, v); });
+  if (G.auntT > 0){ G.auntT -= dt; if (Math.random() < dt*22) glowDot(G.me.x + rnd(-1, 1), rnd(0.5, 3.5), G.me.z + rnd(-1, 1), Math.random() < 0.6 ? '#ff7ac8' : '#ffffff', rnd(0.35, 0.7), 0, 2.5, 0, 0.6);
+    if (G.auntT <= 0){ G.auntT = 0; toast('고모 파워가 끝났어요', '#ffb6d9', 1500); } }
+}
+if (AUNT){ const box = $('#items'); if (box){ const b = document.createElement('button'); b.id = 'bAunt'; b.className = 'item god aunt'; b.title = '고모 파워 (V): 같은 세계의 준상이·준모가 20초 동안 세져요';
+  b.innerHTML = `<span class="ie">💖</span><span class="in">GO</span>` + (isTouch ? '' : '<span class="ik">V</span>');
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); auntPower(); }); box.parentNode.insertBefore(b, box); } }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (keyOf(e) === 'v') auntPower(); });
+
 /* ================= REWARDS ================= */
 function reward(t, x, z){
   const M = MOBS[t];
@@ -8275,7 +8393,7 @@ function sendPresence(force){
     for (const k in G.d){ if (live.has(k) && n < 30){ d[k] = Math.round(G.d[k]); n++; } }
     const sl = []; G.slowMap.forEach((t,id) => { if (t > now && sl.length < 25) sl.push(id); });
     Object.assign(pr, {n:save.name, w:G.world, js:G.js, x:Math.round(G.me.x*10), z:Math.round(G.me.z*10), y:Math.round(G.me.y*10), r:Math.round(G.me.ry*100),
-      p:save.power, rl:save.role, l:save.lvl, cp:(myComp() && CP.mesh) ? [myComp().i, Math.round(CP.x*10), Math.round(CP.z*10), CP.sw|0] : null, hp:Math.round(G.me.hp/maxHp()*100), dead:G.me.dead>0?1:0, a:G.lastAtk, d, sl});
+      p:save.power, rl:save.role, l:save.lvl, kd:KID ? 1 : 0, ap:AUNT ? G.apSeq : null, cp:(myComp() && CP.mesh) ? [myComp().i, Math.round(CP.x*10), Math.round(CP.z*10), CP.sw|0] : null, hp:Math.round(G.me.hp/maxHp()*100), dead:G.me.dead>0?1:0, a:G.lastAtk, d, sl});
     if (G.isHost){
       pr.m = [...G.mobs.values()].sort((a,b) => (MOBS[b.t].st?1:0) - (MOBS[a.t].st?1:0)).slice(0,40).map(m => m.hunt ? [m.id, m.t, Math.round(m.x*10), Math.round(m.z*10), Math.ceil(m.hp), 1] : [m.id, m.t, Math.round(m.x*10), Math.round(m.z*10), Math.ceil(m.hp)]);
       pr.wv = [G.waveN, Math.ceil(G.waveT)];
@@ -8436,6 +8554,8 @@ function tick(now){
   defendLocal(sdt);
   teamLocal(sdt);
   checkAch(dt);
+  updateGod(dt);
+  updateAunt(dt);
   updateCamera(dt);
   sun.position.set(G.me.x + 25, 60, G.me.z + 18); sun.target.position.set(G.me.x, 0, G.me.z); updateLook(dt);
   updateNums(dt);
@@ -8517,7 +8637,8 @@ function damageMe(n){
   if (buffOn('shield')) n *= 0.5;
   n *= myRole().def * compGuard(); if (G.me.giantT > 0) n *= 0.5; if (G.me.steelT > 0) n *= 0.15;
   if (hasSecret(2)) n *= 0.8;
-  if (DAD) n *= 0.5;
+  if (godOn()) n *= 0.05;
+  if (auntOn()) n *= 0.4;
   me.hp -= n;
   if (me.hp <= 0 && hasSecret(5) && !(G.phoenixT > 0)){ G.phoenixT = 90; me.hp = maxHp()*0.5; me.shield = Math.max(me.shield, 2); burst(me.x, 1.5, me.z, '#ff8a2a', 30, 1.6); sfx.levelup(); toast('🪶 불사조 깃털! 다시 일어났어요!', '#ffb070', 2200); } me.hurtT = 0; if (n > 0.5){ sfx.hurt(); hurtFlash(); }
   if (me.hp <= 0) compSave();
@@ -8947,6 +9068,8 @@ requestAnimationFrame(tick);
     window.SRW_FAMILY = !isGuest;
     window.SRW_FREE_RESET = !!(user && user.email === 'jun@sword-roulette.game');
     window.SRW_DAD = !!(user && user.email === 'taehoon@sword-roulette.game');
+    window.SRW_AUNT = !!(user && (user.email === 'bigaunt@sword-roulette.game' || user.email === 'jjak@sword-roulette.game'));
+    window.SRW_KID = !!(user && (user.email === 'jun@sword-roulette.game' || user.email === 'justin@sword-roulette.game'));
     const s = document.createElement('script'); s.textContent = document.getElementById('gameSrc').textContent; document.body.append(s);
     try { if (!save.name || isGuest) { save.name = name; } $('#nameIn').value = save.name || name; if (isGuest){ $('#nameIn').readOnly = true; $('#nameIn').title = '게스트는 가입한 닉네임을 써요'; } } catch(e){}
     setupCorner();
