@@ -5531,6 +5531,7 @@ const WORLDS = [
   {n:'천공 미궁', lv:50, mobs:[17,18], boss:19, ground:'#3a3060', ground2:'#4a3c78', sky:'#120a30', fog:'#24185a', fogN:30, fogF:110, deco:'castle', hemi:'#ffe8b0', hemiG:'#1a1040', hi:0.85, si:0.45, wall:'#2a2050', door:'#ffe9a8'},
 ];
 WORLDS.push({n:'우리 성 지키기', lv:1, defend:1, mobs:[0,1], boss:2, ground:'#2f3a4a', ground2:'#38465a', sky:'#101a30', fog:'#1a2640', fogN:45, fogF:130, deco:'siege', hemi:'#c8d8ff', hemiG:'#141810', hi:0.8, si:0.5, wall:'#3a3a44'});
+WORLDS.push({n:'팀 깃발전', lv:1, team:1, mobs:[0,1], boss:2, ground:'#2e3a2a', ground2:'#364632', sky:'#0e1626', fog:'#16223a', fogN:40, fogF:120, deco:'darkforest', hemi:'#c8d8ff', hemiG:'#141810', hi:0.8, si:0.45, wall:'#1e2a1e'});
 const HALF = 58;            // world half size
 const SIEGE_TOWERS = [[-16,4],[16,4],[-10,-22],[10,-22],[-26,-6],[26,-6],[-5,14],[5,14]], SIEGE_CORE = [0,-41], SIEGE_REBUILD = 12;
 const siegeStage = () => Math.max(1, G.sg|0);
@@ -5648,7 +5649,7 @@ function buildSong(d){
   chords.forEach((c, bi) => { const parts = c.trim().split(/\s+/); parts.forEach((p, k) => ch.push({at: bi*16 + k*(16/parts.length), len: 16/parts.length, c: parseChord(p)})); });
   return {bpm:d.bpm, sty:STY[d.style], mel, ch, len: bars.length*16};
 }
-const SONGS = SONG_DATA.map(buildSong), BOSS_SONG = buildSong(SONG_BOSS); SONGS[7] = SONGS[3];
+const SONGS = SONG_DATA.map(buildSong), BOSS_SONG = buildSong(SONG_BOSS); SONGS[7] = SONGS[3]; SONGS[8] = SONGS[3];
 function sndInit(){
   try {
     if (!SND.ctx){
@@ -5960,6 +5961,7 @@ const LOOK = [
   {sun:'#fff0c4', sk:1.35, hk:0.95, off:[30,52,20], tint:[1.05,1.0,1.08],  sat:1.15, con:1.07, top:'#0a0628', mid:'#5a3a9a', amb:'star'},      // 천공 미궁
 ];
 LOOK[7] = Object.assign({}, LOOK[3], {tint:[0.95,1.0,1.1]});
+LOOK[8] = Object.assign({}, LOOK[0], {tint:[1.0,1.0,1.05], sat:1.15});
 const LOOK0 = {sun:'#ffffff', sk:1, hk:1, off:[25,60,18], tint:[1,1,1], sat:1, con:1, top:null, mid:null, amb:null};
 let LK = LOOK0;
 const GradeShader = {
@@ -6649,6 +6651,7 @@ function buildWorld(wi){
   buildSecretRoom(wi);
   buildVillages(wi);
   buildDefend(wi);
+  buildTeam(wi);
   if (!W.siege && !W.defend){ const pad = mesh(G_CIRCLE, mat('#ffffff', {basic:1, p:{transparent:true, opacity:0.14}}), 5, 5, 1, 0, 0.06, 0); pad.rotation.x = -Math.PI/2; add(pad); }
   worldGroup.children.forEach(o => { if (o.position.y < 10) shad(o); });
 }
@@ -6985,7 +6988,7 @@ function renderWorlds(){
     const info = document.createElement('div');
     const t = document.createElement('div'); t.className='t'; t.textContent = `${i+1}. ${W.n}`;
     const d = document.createElement('div'); d.className='d';
-    d.textContent = W.defend ? `🛡️ 디펜스 모드 · 15분 동안 우리 수정을 지켜요 · 골드로 방어탑을 지어요 · 지금 ${counts[i]}명` : W.siege ? `🎯 목표 모드 · 수비 탑 4개를 부수고 성의 수정을 깨면 승리 · 지금 ${counts[i]}명`
+    d.textContent = W.team ? `🚩 팀 모드 · 파랑 vs 빨강 · 깃발 5개를 많이 차지하면 점수! 혼자면 빨강 팀 AI랑 겨뤄요 · 지금 ${counts[i]}명` : W.defend ? `🛡️ 디펜스 모드 · 15분 동안 우리 수정을 지켜요 · 골드로 방어탑을 지어요 · 지금 ${counts[i]}명` : W.siege ? `🎯 목표 모드 · 수비 탑 4개를 부수고 성의 수정을 깨면 승리 · 지금 ${counts[i]}명`
       : `레벨 ${W.lv}부터 · 몹: ${W.mobs.map(m=>MOBS[m].n).join(', ')} · 보스: ${MOBS[W.boss].n} · 지금 ${counts[i]}명`;
     info.append(t,d);
     const b = document.createElement('button'); b.className = 'sbtn buy';
@@ -7602,7 +7605,7 @@ G.vil = [];
 function vilCount(){ return G.vil.filter(v => v.cap).length; }
 const vilPrice = it => Math.round(it.cost * (1 + 0.6*G.world));
 function buildVillages(wi){
-  G.vil = []; const W = WORLDS[wi]; if (!W || W.siege || W.defend) return;
+  G.vil = []; const W = WORLDS[wi]; if (!W || W.siege || W.defend || W.team) return;
   VILLAGES.forEach(([vx, vz], n) => {
     const near = (x, z, pad) => Math.hypot(x - vx, z - vz) < VIL_R + 3 + pad;
     [...worldGroup.children].forEach(o => { if (o.position.y < 10 && (o.position.x || o.position.z) && near(o.position.x, o.position.z, 0)) worldGroup.remove(o); });
@@ -7626,11 +7629,11 @@ function buildVillages(wi){
     const ring = mesh(G_RING, glowMat('#ffffff', 0.5), VIL_R, VIL_R, 1, 0, 0.08, 0); ring.rotation.x = -Math.PI/2; g.add(ring);
     const prog = mesh(G_RING, glowMat('#ffd23f', 0.9), VIL_R*0.6, VIL_R*0.6, 1, 0, 0.1, 0); prog.rotation.x = -Math.PI/2; prog.scale.set(0.001, 0.001, 1); g.add(prog);
     g.add(mesh(G_CYL, mat('#d8d0c0'), 0.1, 6, 0.1, 0, 3, 0));
-    const flagM = mat('#8a8a8a', {basic:1, p:{side:THREE.DoubleSide}});
+    const flagM = mat('#8a8a8a', {basic:1, p:{side:THREE.DoubleSide}}).clone();
     const flag = mesh(G_PLANE, flagM, 1.8, 1.1, 1, 0.9, 5.3, 0); g.add(flag);
     const well = mesh(G_CYL, mat('#6a6a72'), 0.9, 0.8, 0.9, 2.6, 0.4, 2.2); g.add(well); SOLIDS.push({x:vx + 2.6, z:vz + 2.2, r:1});
     // a tall light beam so you can find villages from far away
-    const beam = mesh(G_CYL, glowMat('#ffd23f', 0.12), 0.8, 30, 0.8, 0, 15, 0); g.add(beam);
+    const beam = mesh(G_CYL, glowMat('#ffd23f', 0.12).clone(), 0.8, 30, 0.8, 0, 15, 0); g.add(beam);
     G.vil.push({x:vx, z:vz, cap:false, p:0, g, flag, flagM, ring, prog, beam, guards:false, warnT:0});
   });
 }
@@ -7703,7 +7706,7 @@ function buildDefend(wi){
   defReset();
   const [cx, cz] = DEF_CORE, g = new THREE.Group(); g.position.set(cx, 0, cz); worldGroup.add(g);
   g.add(mesh(G_CYL, mat('#3a4a66'), 3.2, 0.8, 3.2, 0, 0.4, 0), mesh(G_CYL, mat('#4c5e80'), 2.4, 0.4, 2.4, 0, 1.0, 0));
-  const core = mesh(G_GEM, glowMat('#58d3ff'), 1.6, 2.6, 1.6, 0, 4.2, 0); g.add(core);
+  const core = mesh(G_GEM, glowMat('#58d3ff').clone(), 1.6, 2.6, 1.6, 0, 4.2, 0); g.add(core);
   const halo = mesh(G_SPHERE, glowMat('#58d3ff', 0.15), 3.2, 3.2, 3.2, 0, 4.2, 0); g.add(halo);
   const ring = mesh(G_RING, glowMat('#58d3ff', 0.6), 5, 5, 1, 0, 0.08, 0); ring.rotation.x = -Math.PI/2; g.add(ring);
   SOLIDS.push({x:cx, z:cz, r:3.2});
@@ -7805,6 +7808,90 @@ function defendLocal(dt){
   const b = document.createElement('button'); b.className = 'sbtn buy'; b.textContent = (mine ? `Lv ${lv}로 올리기 ` : '방어탑 짓기 ') + fmt(cost); b.disabled = save.gold < cost;
   b.onclick = () => { if (save.gold < cost || DF.over) return; save.gold -= cost; persist(); const t = placeTower(DF.towers, pi, lv, POWERS[save.power].c); burst(DEF_PADS[pi][0], 2, DEF_PADS[pi][1], '#ffd23f', 24, 1.3); beep(700, 0.12); toast(mine ? `🗼 방어탑 Lv ${lv}!` : '🗼 방어탑을 지었어요! 가까운 적을 쏴요', '#ffd23f', 1600); box.dataset.k = ''; updateHud(true); };
   box.append(b);
+}
+
+/* ================= TEAM BATTLE (팀 깃발전): blue vs red race for 5 flags; a red AI team plays when no real red player is here ================= */
+const TM_FLAGS = [[0, 0], [-30, -24], [30, -24], [-30, 24], [30, 24]];
+const TM_R = 6, TM_CAP = 5, TM_WIN = 600, TM_TIME = 900, TM_REST = 15, TM_C = ['#9a9a9a', '#4a8cff', '#ff4d5d'], TM_N = ['', '파랑', '빨강'];
+const isTeam = () => !!(WORLDS[G.world] && WORLDS[G.world].team);
+const TM = {f:[], s:[0, 0, 0], t:0, over:0, overT:0, seen:0, aiT:20, lastOwn:[]};
+// teams: everyone in this world sorted by when they came in; 1st, 3rd, 5th… blue, the rest red
+function teamOrder(){ const l = [{js:G.js, peer:myPeer || '~', me:true}]; G.others.forEach(o => l.push({js:num(o.pr.js, Infinity), peer:o.peer, o})); l.sort((a, b) => a.js - b.js || (a.peer < b.peer ? -1 : 1)); return l; }
+function myTeam(){ const l = teamOrder(); return l.findIndex(e => e.me) % 2 === 0 ? 1 : 2; }
+function teamOf(o){ const l = teamOrder(); return l.findIndex(e => e.o === o) % 2 === 0 ? 1 : 2; }
+function tmReset(){ TM.f.forEach(f => { f.own = 0; f.p = 0; f.by = 0; f.lastBlue = 0; }); TM.s = [0, 0, 0]; TM.t = 0; TM.over = 0; TM.overT = 0; TM.aiT = 20; }
+function buildTeam(wi){
+  TM.f = []; if (!WORLDS[wi].team) return;
+  TM_FLAGS.forEach(([x, z], i) => {
+    const near = (px, pz, pad) => Math.hypot(px - x, pz - z) < TM_R + 2 + pad;
+    [...worldGroup.children].forEach(o => { if (o.position.y < 10 && (o.position.x || o.position.z) && near(o.position.x, o.position.z, 0)) worldGroup.remove(o); });
+    SOLIDS = SOLIDS.filter(c => !near(c.x, c.z, (c.r || Math.max(c.hw, c.hd))));
+    const g = new THREE.Group(); g.position.set(x, 0, z); worldGroup.add(g);
+    const ring = mesh(G_RING, glowMat('#ffffff', 0.6).clone(), TM_R, TM_R, 1, 0, 0.08, 0); ring.rotation.x = -Math.PI/2; g.add(ring);
+    const disc = mesh(G_CIRCLE, glowMat('#ffffff', 0.12).clone(), TM_R, TM_R, 1, 0, 0.05, 0); disc.rotation.x = -Math.PI/2; g.add(disc);
+    const prog = mesh(G_RING, glowMat('#ffffff', 0.9).clone(), TM_R*0.55, TM_R*0.55, 1, 0, 0.1, 0); prog.rotation.x = -Math.PI/2; g.add(prog);
+    g.add(mesh(G_CYL, mat('#d8d0c0'), 0.12, 7, 0.12, 0, 3.5, 0));
+    const flag = mesh(G_PLANE, mat('#9a9a9a', {basic:1, p:{side:THREE.DoubleSide}}).clone(), 2.2, 1.3, 1, 1.1, 6.3, 0); g.add(flag);
+    const beam = mesh(G_CYL, glowMat('#ffffff', 0.1).clone(), 0.6, 24, 0.6, 0, 12, 0); g.add(beam);
+    const tag = makeTag('깃발 ' + 'ABCDE'[i], '#ffffff'); tag.position.y = 8; g.add(tag);
+    TM.f.push({x, z, own:0, p:0, by:0, g, ring, disc, prog, flag, beam, lastBlue:0});
+  });
+  tmReset();
+  for (const [z, c] of [[50, '#4a8cff'], [-50, '#ff4d5d']]){ const b = mesh(G_CIRCLE, glowMat(c, 0.25), 6, 6, 1, 0, 0.06, z); b.rotation.x = -Math.PI/2; worldGroup.add(b); const r = mesh(G_RING, glowMat(c, 0.8), 6, 6, 1, 0, 0.08, z); r.rotation.x = -Math.PI/2; worldGroup.add(r); }
+}
+function tmState(){ return [TM.f.map(f => f.own*1000 + f.by*100 + Math.round(f.p*99)), Math.round(TM.s[1]), Math.round(TM.s[2]), Math.round(TM.t), TM.over, Math.ceil(TM.overT)]; }
+// host only: who stands at each flag, capture, scores, the red AI
+function teamHost(dt){
+  if (TM.over){ TM.overT -= dt; if (TM.overT <= 0) tmReset(); return; }
+  TM.t += dt;
+  const people = []; if (!G.me.dead) people.push({x:G.me.x, z:G.me.z, tm:myTeam()});
+  G.others.forEach(o => { if (o.pr.dead !== 1) people.push({x:o.x, z:o.z, tm:teamOf(o)}); });
+  const redHuman = teamOrder().length > 1;
+  TM.f.forEach(f => {
+    let b = 0, r = 0; people.forEach(p => { if (Math.hypot(p.x - f.x, p.z - f.z) < TM_R) p.tm === 1 ? b++ : r++; });
+    if (b) f.lastBlue = TM.t;
+    const who = b && !r ? 1 : r && !b ? 2 : 0;
+    if (who && f.own !== who){ if (f.by !== who){ f.by = who; f.p = 0; } f.p += dt/TM_CAP*(1 + 0.3*((who === 1 ? b : r) - 1)); if (f.p >= 1){ f.own = who; f.p = 0; f.by = 0; } }
+    else if (!who && !(b && r) && f.p > 0){ f.p = Math.max(0, f.p - dt/TM_CAP*0.5); if (f.p === 0) f.by = 0; }
+    if (f.own) TM.s[f.own] += dt;
+  });
+  // red AI: takes a quiet flag every so often and leaves guards there
+  if (!redHuman){
+    TM.aiT -= dt;
+    if (TM.aiT <= 0){
+      TM.aiT = Math.max(14, 30 - TM.t/60);
+      const free = TM.f.filter(f => f.own !== 2 && TM.t - f.lastBlue > 12 && !people.some(p => Math.hypot(p.x - f.x, p.z - f.z) < 16));
+      if (free.length){ const f = free[Math.floor(Math.random()*free.length)]; f.own = 2; f.p = 0; f.by = 0;
+        const W = WORLDS[G.world]; for (let k = 0; k < 3; k++){ const a = Math.random()*Math.PI*2, t = W.mobs[k % 2]; addMob(newMobId(), t, f.x + Math.cos(a)*3, f.z + Math.sin(a)*3, MOBS[t].hp); }
+        toast(`🔴 빨강 팀이 깃발 ${'ABCDE'[TM.f.indexOf(f)]}을(를) 가져갔어요!`, '#ff8a8a', 2000); }
+    }
+  }
+  if (TM.s[1] >= TM_WIN || TM.s[2] >= TM_WIN || TM.t >= TM_TIME){ TM.over = TM.s[1] >= TM.s[2] ? 1 : 2; TM.overT = TM_REST; }
+}
+function teamLocal(dt){
+  if (!isTeam() || !G.on){ if (G.hero && G.hero.userData.auraOrig){ G.hero.userData.aura.material = G.hero.userData.auraOrig; G.hero.userData.auraOrig = null; } return; }
+  if (!G.isHost){ const h = electHost(), o = h !== 'me' && G.others.get(h); const s = o && o.pr && o.pr.tm2;
+    if (Array.isArray(s) && s.length >= 6 && Array.isArray(s[0])){ s[0].slice(0, TM.f.length).forEach((v, i) => { v = num(v); const f = TM.f[i]; f.own = clamp(Math.floor(v/1000), 0, 2); f.by = clamp(Math.floor(v%1000/100), 0, 2); f.p = (v%100)/99; });
+      TM.s[1] = num(s[1]); TM.s[2] = num(s[2]); TM.t = num(s[3]); TM.over = num(s[4]); TM.overT = num(s[5]); } }
+  const me = myTeam(), t = performance.now()/1000;
+  // owner changes: tell me
+  TM.f.forEach((f, i) => {
+    if (TM.lastOwn[i] !== undefined && TM.lastOwn[i] !== f.own && f.own){ if (f.own === me){ sfx.levelup(); burst(f.x, 3, f.z, TM_C[me], 30, 1.5); toast(`🚩 우리 팀이 깃발 ${'ABCDE'[i]}을(를) 차지했어요!`, TM_C[me], 1800); const g = Math.round(150*(siegeTier(save.lvl) + 1)); save.gold += g; addNum(f.x, 4, f.z, `+${fmt(g)} 골드`, '#ffd23f'); saveTimer = 1; } }
+    TM.lastOwn[i] = f.own;
+    const c = TM_C[f.own]; f.flag.material.color.set(c); f.ring.material.color.set(c); f.disc.material.color.set(c); f.beam.material.color.set(c);
+    f.flag.rotation.y = Math.sin(t*2 + i)*0.25; f.ring.rotation.z += dt*0.4;
+    f.prog.visible = f.p > 0; f.prog.material.color.set(TM_C[f.by] || '#fff'); f.prog.scale.set(Math.max(0.001, f.p), Math.max(0.001, f.p), 1);
+    f.beam.visible = Math.hypot(G.me.x - f.x, G.me.z - f.z) > 20;
+  });
+  // team colours on everyone's ring
+  const paint = (u, c) => { if (!u.auraOrig){ u.auraOrig = u.aura.material; u.aura.material = u.aura.material.clone(); } u.aura.material.color.set(c); };
+  if (G.hero) paint(G.hero.userData, TM_C[me]);
+  G.others.forEach(o => paint(o.mesh.userData, TM_C[teamOf(o)]));
+  if (TM.over && TM.seen !== TM.over){ TM.seen = TM.over; const tier = siegeTier(save.lvl), win = TM.over === me;
+    const gold = (win ? 2500 : 800)*(tier + 1), gems = win ? 2 + tier : 0; save.gold += gold; save.gem = (save.gem|0) + gems; persist(); updateHud(true);
+    if (win){ sfx.levelup(); setTimeout(() => sfx.levelup(), 300); burst(G.me.x, 3, G.me.z, TM_C[me], 50, 2); }
+    toast(win ? `🏆 ${TM_N[me]} 팀 승리! +${fmt(gold)} 골드 · 💎 ${gems}` : `😢 ${TM_N[TM.over]} 팀이 이겼어요… +${fmt(gold)} 골드 · 곧 다시 시작해요`, win ? '#ffd23f' : '#ff8a8a', 5000); }
+  if (!TM.over && TM.seen){ TM.seen = 0; toast('🚩 새 판 시작! 깃발을 많이 차지해요', '#ffffff', 2200); }
 }
 
 /* ================= REWARDS ================= */
@@ -7943,6 +8030,7 @@ function hostSim(dt){
     }
   }
   if (W.defend) defendHost(dt);
+  if (W.team) teamHost(dt);
   // spawn
   let normal = 0, boss = null; G.mobs.forEach(m => { if (MOBS[m.t].boss) boss = m; else if (!MOBS[m.t].st) normal++; });
   const cap = W.siege ? Math.min(24, 10 + 2*G.others.size + siegeStage()) : Math.min(22, 12 + 3*G.others.size);
@@ -7956,7 +8044,7 @@ function hostSim(dt){
     const t = pool[Math.random() < 0.6 ? 0 : 1];
     addMob(newMobId(), t, x, z, MOBS[t].hp);
   }
-  if (!W.siege && !W.defend) G.waveT -= dt;
+  if (!W.siege && !W.defend && !W.team) G.waveT -= dt;
   if (G.waveT <= 0){
     G.waveT = WAVE_EVERY;
     if (players.length){
@@ -7970,7 +8058,7 @@ function hostSim(dt){
       waveToast(G.waveN);
     }
   }
-  if (W.siege || W.defend){}
+  if (W.siege || W.defend || W.team){}
   else if (!boss){
     G.bossT -= dt;
     if (G.bossT <= 0){ const t = W.boss; const a = Math.random()*Math.PI*2; addMob(newMobId(), t, Math.cos(a)*32, Math.sin(a)*32, MOBS[t].hp); toast(MOBS[t].n + ' 등장!', '#ff4d6d', 2200); sfx.gong(); }
@@ -8119,15 +8207,15 @@ function sendPresence(force){
       pr.wv = [G.waveN, Math.ceil(G.waveT)];
       pr.bt = Math.ceil(G.bossT);
       pr.bw = G.bwPos ? [G.bw, ...G.bwPos] : null;
-      pr.sg = siegeStage(); pr.cp = G.cap.slice(0, 8); pr.df = isDefend() ? defHostState() : null;
-    } else { pr.m = null; pr.bt = null; pr.bw = null; pr.wv = null; pr.sg = null; pr.cp = null; pr.df = null; }
+      pr.sg = siegeStage(); pr.cp = G.cap.slice(0, 8); pr.df = isDefend() ? defHostState() : null; pr.tm2 = isTeam() ? tmState() : null;
+    } else { pr.m = null; pr.bt = null; pr.bw = null; pr.wv = null; pr.sg = null; pr.cp = null; pr.df = null; pr.tm2 = null; }
     pr.tw = isDefend() ? DF.towers.map(t => t.pad*10 + t.lv) : null;
   }
   room.presence(pr).catch(()=>{});
 }
 
 /* ================= SIEGE (objective mode) ================= */
-function spawnPoint(){ if (isDefend()){ G.me.x = rnd(-3,3); G.me.z = rnd(-34,-31); return; } if (!isSiege() && G.vil && vilSpawn()) return; if (isSiege()){ G.me.x = rnd(-3,3); G.me.z = rnd(46,49); } else { G.me.x = rnd(-3,3); G.me.z = rnd(-3,3); } }
+function spawnPoint(){ if (isTeam()){ G.me.x = rnd(-3,3); G.me.z = (myTeam() === 1 ? 49 : -49) + rnd(-2,2); return; } if (isDefend()){ G.me.x = rnd(-3,3); G.me.z = rnd(-34,-31); return; } if (!isSiege() && G.vil && vilSpawn()) return; if (isSiege()){ G.me.x = rnd(-3,3); G.me.z = rnd(46,49); } else { G.me.x = rnd(-3,3); G.me.z = rnd(-3,3); } }
 function respawnWait(){ return clamp(5 + Math.floor((performance.now() - G.enterT)/60000)*2, 5, 15); }
 function siegeObjective(){
   const outer = [], gate = []; let core = null;
@@ -8272,6 +8360,7 @@ function tick(now){
   updateSecret(sdt);
   updateVillages(sdt);
   defendLocal(sdt);
+  teamLocal(sdt);
   updateCamera(dt);
   sun.position.set(G.me.x + 25, 60, G.me.z + 18); sun.target.position.set(G.me.x, 0, G.me.z); updateLook(dt);
   updateNums(dt);
@@ -8498,7 +8587,12 @@ function updateHud(force){
   // boss
   let boss = null; G.mobs.forEach(m => { if (MOBS[m.t].boss && !m.gone) boss = m; });
   const W = WORLDS[G.world];
-  if (W.defend){
+  if (W.team){
+    const me = myTeam(), left = Math.max(0, TM_TIME - TM.t), mm = Math.floor(left/60), ss = String(Math.floor(left%60)).padStart(2, '0');
+    $('#hBossName').textContent = `🔵 파랑 ${Math.floor(TM.s[1])}  :  ${Math.floor(TM.s[2])} 빨강 🔴   (${TM_WIN}점 먼저)` ; $('#hBossHp').style.width = (TM.s[me]/TM_WIN*100) + '%';
+    $('#hWave').textContent = TM.over ? `${TM.over === me ? '🏆 승리!' : '😢 패배'} ${Math.ceil(TM.overT)}초 뒤 새 판` : `나는 ${me === 1 ? '🔵 파랑' : '🔴 빨강'} 팀 · 깃발 ${TM.f.filter(f => f.own === me).length}/5 · 남은 시간 ${mm}:${ss}`;
+  }
+  else if (W.defend){
     $('#hBossName').textContent = `💠 우리 수정  ${fmt(DF.hp)} / ${fmt(DEF_HP)}`; $('#hBossHp').style.width = (DF.hp/DEF_HP*100) + '%';
     const left = Math.max(0, DEF_TIME - DF.t), mm = Math.floor(left/60), ss = String(Math.floor(left%60)).padStart(2, '0');
     $('#hWave').textContent = DF.over === 1 ? `🏆 승리! ${Math.ceil(DF.overT)}초 뒤 새 판` : DF.over === 2 ? `💥 패배… ${Math.ceil(DF.overT)}초 뒤 새 판` : `🛡️ 웨이브 ${DF.wave} · 다음 ${Math.max(0, Math.ceil(DF.waveT))}초 · 남은 시간 ${mm}:${ss}`;
@@ -8512,7 +8606,7 @@ function updateHud(force){
   }
   else if (boss){ $('#hBossName').textContent = `${MOBS[boss.t].n}  ${fmt(Math.max(0,displayHp(boss)))} / ${fmt(MOBS[boss.t].hp)}`; $('#hBossHp').style.width = (Math.max(0,displayHp(boss))/MOBS[boss.t].hp*100)+'%'; }
   else { $('#hBossName').textContent = `${MOBS[W.boss].n} 등장까지 ${Math.max(0,Math.ceil(G.bossT))}초`; $('#hBossHp').style.width = '0%'; }
-  if (!W.siege && !W.defend) $('#hWave').textContent = `🔥 웨이브 ${G.waveN} · 다음 웨이브까지 ${Math.max(0, Math.ceil(G.waveT))}초`;
+  if (!W.siege && !W.defend && !W.team) $('#hWave').textContent = `🔥 웨이브 ${G.waveN} · 다음 웨이브까지 ${Math.max(0, Math.ceil(G.waveT))}초`;
   // slots cooldown
   save.slots.forEach((si, i) => {
     const el = document.getElementById('slot'+i); if (!el || si < 0) return;
