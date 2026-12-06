@@ -74,6 +74,13 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 .forge{background:linear-gradient(90deg,#3a2418,#4a2a1e);border:2px solid #ffb02066;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .forge .fh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .forge .ft{font-family:var(--display);font-size:22px;color:#ffd98a}
+.items{position:fixed;right:12px;bottom:96px;display:flex;flex-direction:column;gap:6px;z-index:6}
+.item{position:relative;width:54px;height:54px;border-radius:14px;background:#1a1530cc;border:2px solid #ffffff2a;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;padding:0}
+.item:disabled{opacity:.4}
+.item .in{position:absolute;right:4px;bottom:1px;font-size:13px;font-weight:800}
+.item .ik{position:absolute;left:4px;top:1px;font-size:10px;color:#ffffffaa}
+.vilshop{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;background:#1a1530dd;border:2px solid #ffd23f66;border-radius:14px;padding:8px 10px;z-index:6}
+.vilshop .vh{font-family:var(--display);color:#ffd98a;font-size:16px}
 .compbox{background:linear-gradient(90deg,#16283a,#1e2a48);border:2px solid #7aa2ff66;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .compbox .fh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .compbox .ft{font-family:var(--display);font-size:22px;color:#bcd2ff}
@@ -216,6 +223,8 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
     </div>
     <div class="who" id="who"></div>
   </div>
+  <div class="items" id="items"></div>
+  <div class="vilshop" id="vilShop" hidden></div>
   <div class="slots" id="slots"></div>
 </div>
 <div id="joy" hidden><i></i></div>
@@ -6635,6 +6644,7 @@ function buildWorld(wi){
     for (let i=0;i<40;i++) add(mesh(G_SPHERE, glowMat(R()<0.5 ? '#c77dff' : '#ff9ad5'), 0.2,0.2,0.2, (R()*2-1)*HALF, 2+R()*20, (R()*2-1)*HALF));
   }
   buildSecretRoom(wi);
+  buildVillages(wi);
   if (!W.siege){ const pad = mesh(G_CIRCLE, mat('#ffffff', {basic:1, p:{transparent:true, opacity:0.14}}), 5, 5, 1, 0, 0.06, 0); pad.rotation.x = -Math.PI/2; add(pad); }
   worldGroup.children.forEach(o => { if (o.position.y < 10) shad(o); });
 }
@@ -6674,7 +6684,7 @@ function switchWorld(wi, first){
   G.d = {}; G.slowMap.clear(); G.isHost = false; G.seenBw = null; G.lastHostKey = null;
   G.spawnT = 0; G.bossT = 6; G.bw = 0; G.bwTimer = 5; G.waveT = WAVE_EVERY; G.waveN = 0; G.waveSeen = null;
   G.siegeWin = 0; G.sg = Math.max(G.sg|0, save.siegeStage|0, 1); G.cap = []; G.allyT = 0;
-  spawnPoint(); compPlace(); CP.shots.forEach(s => scene.remove(s.mesh)); CP.shots = []; G.me.hp = maxHp(); G.me.dead = 0; $('#dead').hidden = true; if (G.hero) G.hero.visible = true;
+  G.vil = []; spawnPoint(); compPlace(); CP.shots.forEach(s => scene.remove(s.mesh)); CP.shots = []; G.me.hp = maxHp(); G.me.dead = 0; $('#dead').hidden = true; if (G.hero) G.hero.visible = true;
   buildWorld(wi);
   $('#hWorld').textContent = WORLDS[wi].n;
   if (!first) toast(WORLDS[wi].n + '에 왔어요!', '#ffffff', 1800);
@@ -6894,7 +6904,7 @@ $('#bResetNo').onclick = () => { $('#pReset').hidden = true; };
 $('#bResetYes').onclick = () => {
   if (!FREE_RESET && (save.resets|0) >= MAX_RESETS) return;
   const keepName = save.name, keepAim = save.autoAim, used = (save.resets|0) + 1;
-  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, gem:0, wpn:0, wpnLuck:0, secret:[], comp:null, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
+  Object.assign(save, {resets:used, name:keepName, power:-1, role:-1, startSpins:0, started:false, fs:[], freeSpin:0, siegeStage:1, lvl:1, xp:0, gold:0, gem:0, wpn:0, wpnLuck:0, secret:[], comp:null, items:{p:1, b:1, s:0}, skills:[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], slots:[0,-1,-1,-1,-1,-1,-1,-1], autoAim:keepAim});
   persist();
   $('#pReset').hidden = true; G.on = false; $('#hud').hidden = true; $('#dead').hidden = true;
   G.mobs.forEach(m=>scene.remove(m.mesh)); G.mobs.clear();
@@ -7566,10 +7576,110 @@ function renderComp(){
   });
 }
 
+/* ================= VILLAGES (부락): capture villages for gold, items, a respawn spot and a gold bonus ================= */
+const VILLAGES = [[30, -26], [-28, 24]];       // the same two spots in every normal world (secret rooms sit nearer the walls)
+const VIL_R = 7, VIL_TIME = 6;
+const ITEMS = [
+  {k:'p', n:'체력 물약', e:'🧪', c:'#ff6b8a', key:'z', cost:300, d:'체력 60% 회복'},
+  {k:'b', n:'폭탄',     e:'💣', c:'#ffb020', key:'x', cost:500, d:'주변 적에게 큰 폭발'},
+  {k:'s', n:'바람 장화', e:'💨', c:'#7af0ff', key:'c', cost:400, d:'15초 동안 빨라져요'},
+];
+if (!save.items || typeof save.items !== 'object') save.items = {p:1, b:1, s:0};
+G.vil = [];
+function vilCount(){ return G.vil.filter(v => v.cap).length; }
+const vilPrice = it => Math.round(it.cost * (1 + 0.6*G.world));
+function buildVillages(wi){
+  G.vil = []; const W = WORLDS[wi]; if (!W || W.siege) return;
+  VILLAGES.forEach(([vx, vz], n) => {
+    const near = (x, z, pad) => Math.hypot(x - vx, z - vz) < VIL_R + 3 + pad;
+    [...worldGroup.children].forEach(o => { if (o.position.y < 10 && (o.position.x || o.position.z) && near(o.position.x, o.position.z, 0)) worldGroup.remove(o); });
+    SOLIDS = SOLIDS.filter(c => !near(c.x, c.z, (c.r || Math.max(c.hw, c.hd))));
+    const g = new THREE.Group(); g.position.set(vx, 0, vz); worldGroup.add(g);
+    const wallC = W.deco === 'town' ? '#7a5a44' : W.deco === 'castle' ? '#6a5a7a' : '#7a6a4a', roofC = ['#b04030', '#3a6ab0', '#8a4ab0', '#c08030'][(wi + n) % 4];
+    // huts around the square
+    for (let k = 0; k < 4; k++){
+      const a = k/4*Math.PI*2 + 0.4 + n, hx = Math.cos(a)*(VIL_R + 1.6), hz = Math.sin(a)*(VIL_R + 1.6);
+      const hut = new THREE.Group(); hut.position.set(hx, 0, hz); hut.rotation.y = -a - Math.PI/2; g.add(hut);
+      hut.add(mesh(G_BOX, mat(wallC), 2.8, 2, 2.4, 0, 1, 0));
+      const rf = mesh(G_CONE, mat(roofC), 2.3, 1.6, 2.3, 0, 2.8, 0); rf.rotation.y = Math.PI/4; hut.add(rf);
+      hut.add(mesh(G_BOX, mat('#3a2414'), 0.8, 1.3, 0.1, 0, 0.65, 1.22));
+      hut.add(mesh(G_BOX, glowMat('#ffd27a', 0.9), 0.5, 0.5, 0.1, 0.85, 1.3, 1.22));
+      SOLIDS.push({x:vx + hx, z:vz + hz, r:1.7});
+    }
+    // fence posts with gaps
+    for (let k = 0; k < 18; k++){ if (k % 6 === 0) continue; const a = k/18*Math.PI*2, r = VIL_R + 3.6; g.add(mesh(G_CYL, mat('#5a3a22'), 0.12, 1.1, 0.12, Math.cos(a)*r, 0.55, Math.sin(a)*r)); }
+    // the square, the flag and the capture ring
+    const sq = mesh(G_CIRCLE, mat(shade(W.ground, 1.35)), VIL_R, VIL_R, 1, 0, 0.035, 0); sq.rotation.x = -Math.PI/2; g.add(sq);
+    const ring = mesh(G_RING, glowMat('#ffffff', 0.5), VIL_R, VIL_R, 1, 0, 0.08, 0); ring.rotation.x = -Math.PI/2; g.add(ring);
+    const prog = mesh(G_RING, glowMat('#ffd23f', 0.9), VIL_R*0.6, VIL_R*0.6, 1, 0, 0.1, 0); prog.rotation.x = -Math.PI/2; prog.scale.set(0.001, 0.001, 1); g.add(prog);
+    g.add(mesh(G_CYL, mat('#d8d0c0'), 0.1, 6, 0.1, 0, 3, 0));
+    const flagM = mat('#8a8a8a', {basic:1, p:{side:THREE.DoubleSide}});
+    const flag = mesh(G_PLANE, flagM, 1.8, 1.1, 1, 0.9, 5.3, 0); g.add(flag);
+    const well = mesh(G_CYL, mat('#6a6a72'), 0.9, 0.8, 0.9, 2.6, 0.4, 2.2); g.add(well); SOLIDS.push({x:vx + 2.6, z:vz + 2.2, r:1});
+    // a tall light beam so you can find villages from far away
+    const beam = mesh(G_CYL, glowMat('#ffd23f', 0.12), 0.8, 30, 0.8, 0, 15, 0); g.add(beam);
+    G.vil.push({x:vx, z:vz, cap:false, p:0, g, flag, flagM, ring, prog, beam, guards:false, warnT:0});
+  });
+}
+function vilIn(){ for (const v of G.vil) if (Math.hypot(G.me.x - v.x, G.me.z - v.z) < VIL_R) return v; return null; }
+function captureVillage(v){
+  v.cap = true; v.p = 1; v.flagM.color.set(POWERS[save.power].c); v.ring.material = glowMat(POWERS[save.power].c, 0.6); v.beam.visible = false; v.prog.visible = false;
+  const M = WORLDS[G.world].mobs.map(t => MOBS[t]), gold = Math.round(M.reduce((a, m) => a + m.gold, 0) * 40 * (1 + G.world*0.5));
+  save.gold += gold; addXp(Math.round(M[0].xp * 6));
+  const it = ITEMS[Math.floor(Math.random()*ITEMS.length)], n = 1 + (Math.random() < 0.4 ? 1 : 0);
+  save.items[it.k] = (save.items[it.k]|0) + n; persist();
+  sfx.levelup(); shake(0.3, 0.25); burst(v.x, 2, v.z, POWERS[save.power].c, 40, 1.8); burst(v.x, 4, v.z, '#ffd23f', 24, 1.4);
+  addNum(v.x, 4, v.z, `+${fmt(gold)} 골드`, '#ffd23f');
+  toast(`🚩 부락 점령! +${fmt(gold)} 골드 · ${it.e} ${it.n} ${n}개 · 이 세계에서 골드 +${10*vilCount()}%`, '#ffd23f', 3200);
+  renderItems(); updateHud(true);
+}
+function updateVillages(dt){
+  if (G.me.spdT > 0) G.me.spdT -= dt;
+  if (!G.vil.length || !G.on) return;
+  const t = performance.now()/1000;
+  G.vil.forEach(v => { v.flag.rotation.y = Math.sin(t*2 + v.x)*0.25; v.ring.rotation.z += dt*0.3; if (!v.cap){ const d = Math.hypot(G.me.x - v.x, G.me.z - v.z); v.beam.visible = d > 24; v.beam.material.opacity = 0.09 + Math.sin(t*3)*0.04; } });
+  const v = vilIn(), me = G.me;
+  const shop = $('#vilShop'); if (shop) shop.hidden = !(v && v.cap && !me.dead);
+  if (shop && !shop.hidden && !shop.dataset.on){ shop.dataset.on = 1; renderVilShop(); } else if (shop && shop.hidden) delete shop.dataset.on;
+  if (!v || v.cap || me.dead) return;
+  if (!v.guards){ v.guards = true; toast('🏘️ 부락이에요! 원 안에 서 있으면 점령해요', '#ffd23f', 2400);
+    v.gIds = [];
+    if (G.isHost){ const W = WORLDS[G.world]; for (let k = 0; k < 3; k++){ const a = Math.random()*Math.PI*2, t = W.mobs[k % W.mobs.length], id = newMobId(); addMob(id, t, v.x + Math.cos(a)*5, v.z + Math.sin(a)*5, MOBS[t].hp, 1); v.gIds.push(id); } } }
+  const guards = (v.gIds || []).filter(id => { const m = G.mobs.get(id); return m && mobAlive(m); }).length;
+  if (guards){ v.warnT -= dt; if (v.warnT <= 0){ v.warnT = 2.5; toast(`⚔️ 부락을 지키는 몬스터 ${guards}마리를 먼저 물리쳐요!`, '#ff8a8a', 1600); } return; }
+  const foes = mobsNear(v.x, v.z, VIL_R).length;
+  v.p = Math.min(1, v.p + dt/VIL_TIME*(foes ? 0.5 : 1)); v.prog.scale.set(v.p, v.p, 1);
+  if (Math.random() < dt*10) glowDot(v.x + rnd(-VIL_R, VIL_R)*0.6, 0.3, v.z + rnd(-VIL_R, VIL_R)*0.6, '#ffd23f', 0.6, 0, 3, 0, 0.6);
+  if (v.p >= 1) captureVillage(v);
+}
+function vilSpawn(){ const v = G.vil.find(v => v.cap); if (!v) return false; G.me.x = v.x + rnd(-2, 2); G.me.z = v.z + rnd(-2, 2); return true; }
+function useItem(k){
+  const it = ITEMS.find(i => i.k === k), me = G.me; if (!it || !G.on || me.dead || !((save.items[k]|0) > 0)) return;
+  if (k === 'p' && me.hp >= maxHp()) { toast('체력이 가득해요', '#aaa', 900); return; }
+  save.items[k]--; persist(); renderItems();
+  if (k === 'p'){ me.hp = Math.min(maxHp(), me.hp + maxHp()*0.6); burst(me.x, 1.5, me.z, it.c, 22, 1.2); sfx.levelup(); }
+  if (k === 'b'){ const x = me.x + Math.sin(me.ry)*3, z = me.z + Math.cos(me.ry)*3; G.timers.push({t:0.25, f:() => { boom(x, z, 8, save.power); burst(x, 1, z, '#ffb020', 40, 2); shake(0.4, 0.5); sfx.hit(true); hitStop(0.08); mobsNear(x, z, 8).forEach(m => hitMob(m, SKILLS[0].dmg * powerMult(0, 1) * 6, save.power)); }}); }
+  if (k === 's'){ me.spdT = 15; burst(me.x, 0.5, me.z, it.c, 20, 1); toast('💨 바람 장화! 15초 동안 빨라요', it.c, 1500); }
+}
+function renderItems(){
+  const box = $('#items'); if (!box) return; box.replaceChildren();
+  ITEMS.forEach(it => { const b = document.createElement('button'); b.className = 'item'; const n = save.items[it.k]|0; b.disabled = !n;
+    b.innerHTML = `<span class="ie">${it.e}</span><span class="in">${n}</span>` + (isTouch ? '' : `<span class="ik">${it.key.toUpperCase()}</span>`); b.title = `${it.n}: ${it.d}`;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); useItem(it.k); }); box.append(b); });
+}
+function renderVilShop(){
+  const box = $('#vilShop'); if (!box) return; box.replaceChildren();
+  const h = document.createElement('div'); h.className = 'vh'; h.textContent = '🏘️ 부락 상인'; box.append(h);
+  ITEMS.forEach(it => { const p = vilPrice(it), b = document.createElement('button'); b.className = 'sbtn buy'; b.textContent = `${it.e} ${it.n} ${fmt(p)}`; b.title = it.d; b.disabled = save.gold < p;
+    b.onclick = () => { if (save.gold < p) return; save.gold -= p; save.items[it.k] = (save.items[it.k]|0) + 1; persist(); beep(900, 0.08); renderItems(); renderVilShop(); updateHud(true); }; box.append(b); });
+}
+addEventListener('keydown', e => { if (!G.on || e.target.tagName === 'INPUT') return; const k = keyOf(e); const it = ITEMS.find(i => i.key === k); if (it) useItem(it.k); });
+setTimeout(renderItems, 0);
+
 /* ================= REWARDS ================= */
 function reward(t, x, z){
   const M = MOBS[t];
-  const gold = Math.round(M.gold * rnd(0.85, 1.15) * (buffOn('gold') ? 2 : 1) * underdog().g * (hasSecret(1) ? 1.4 : 1));
+  const gold = Math.round(M.gold * rnd(0.85, 1.15) * (buffOn('gold') ? 2 : 1) * underdog().g * (hasSecret(1) ? 1.4 : 1) * (1 + 0.1*vilCount()));
   save.gold += gold; addXp(M.xp);
   const n = M.boss ? 25 : 3;
   for (let i=0;i<n;i++){
@@ -7883,7 +7993,7 @@ function sendPresence(force){
 }
 
 /* ================= SIEGE (objective mode) ================= */
-function spawnPoint(){ if (isSiege()){ G.me.x = rnd(-3,3); G.me.z = rnd(46,49); } else { G.me.x = rnd(-3,3); G.me.z = rnd(-3,3); } }
+function spawnPoint(){ if (!isSiege() && G.vil && vilSpawn()) return; if (isSiege()){ G.me.x = rnd(-3,3); G.me.z = rnd(46,49); } else { G.me.x = rnd(-3,3); G.me.z = rnd(-3,3); } }
 function respawnWait(){ return clamp(5 + Math.floor((performance.now() - G.enterT)/60000)*2, 5, 15); }
 function siegeObjective(){
   const outer = [], gate = []; let core = null;
@@ -8026,6 +8136,7 @@ function tick(now){
   siegeLocal(dt);
   updateCombat(sdt);
   updateSecret(sdt);
+  updateVillages(sdt);
   updateCamera(dt);
   sun.position.set(G.me.x + 25, 60, G.me.z + 18); sun.target.position.set(G.me.x, 0, G.me.z); updateLook(dt);
   updateNums(dt);
@@ -8063,7 +8174,7 @@ function updatePlayer(dt){
   const cy = Math.cos(G.camYaw), syw = Math.sin(G.camYaw);
   let mvx = 0, mvz = 0;
   if (L > 0.1){ const nx = ix/Math.max(1,L), nz = iz/Math.max(1,L); mvx = nx*cy + nz*syw; mvz = -nx*syw + nz*cy; }
-  const sp = buffOn('spd') ? 12.6 : 9;
+  const sp = (buffOn('spd') ? 12.6 : 9) * (me.spdT > 0 ? 1.4 : 1);
   if (me.leap){ const L2 = me.leap; L2.t += dt; const k = Math.min(1, L2.t/L2.dur); me.x = L2.x0 + (L2.x1-L2.x0)*k; me.z = L2.z0 + (L2.z1-L2.z0)*k; me.y = Math.sin(k*Math.PI)*(L2.h || 5); me.vy = 0; if (k >= 1){ me.leap = null; me.y = 0; } }
   else if (me.dashT > 0){ me.dashT -= dt; me.x += me.dashDir.x*45*dt; me.z += me.dashDir.z*45*dt; }
   else { me.x += mvx*sp*dt; me.z += mvz*sp*dt; }
