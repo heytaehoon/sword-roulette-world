@@ -7418,6 +7418,8 @@ const COMPS = [
   {k:'healer', n:'치유 요정',   e:'💚', c:'#4ade80', model:'mage',   show:['Spellbook_open'],             f:0.25, cd:1.2, rng:12,  cost:3000,  d:'계속 내 체력을 채워 줘요 (초당 3%)'},
   {k:'giant',  n:'망치 거인',   e:'🔨', c:'#ff9a3c', model:'knight', show:['2H_Sword'],                   f:1.6,  cd:3.2, rng:3.4, cost:5000,  d:'느리지만 땅을 내리쳐서 주변 적을 한꺼번에 때려요'},
   {k:'angel',  n:'수호 천사',   e:'👼', c:'#ffe98a', model:'mage',   show:['2H_Staff'],                   f:0.35, cd:1.0, rng:13,  cost:8000,  d:'내가 쓰러지기 직전에 구해 줘요 (체력 60% 회복, 60초마다)'},
+  {k:'miner',  n:'보물 광부',   e:'⛏️', c:'#ffd23f', model:'knight', show:['1H_Sword_Offhand'],          f:0.4,  cd:0.9, rng:2.6, cost:4000,  d:'몬스터 골드 +25%, 가끔 땅을 파서 보석을 찾아요'},
+  {k:'storm',  n:'번개 술사',   e:'⚡', c:'#7af0ff', model:'mage',   show:['Spellbook'],                  f:0.35, cd:1.4, rng:14,  cost:6000,  d:'번개가 적 3마리를 연달아 때려요'},
 ];
 const COMP_MAX = 10;
 const compUpCost = (K, lv) => Math.round(K.cost * 0.6 * lv);
@@ -7518,6 +7520,12 @@ function updateComp(dt){
       if (K.k === 'giant'){
         const fx = CP.x + Math.sin(CP.ry)*1.6, fz = CP.z + Math.cos(CP.ry)*1.6;
         G.timers.push({t:0.35, f:() => { if (!myComp()) return; boom(fx, fz, 4.5, save.power); burst(fx, 0.5, fz, K.c, 18, 1.4); shake(0.15, 0.25); sfx.hit(true); mobsNear(fx, fz, 4.5).forEach(m => hitMob(m, compDmg(), save.power)); }});
+      } else if (K.k === 'storm'){
+        let from = [CP.x, 2.2, CP.z], cur = tgt; const hit = new Set();
+        for (let j = 0; j < 3 && cur; j++){ hit.add(cur.id); const hy = (MOBS[cur.t].fly?2:0) + 1;
+          for (let q = 1; q <= 6; q++){ const f = q/6; glowDot(from[0] + (cur.x-from[0])*f + rnd(-0.3,0.3), from[1] + (hy-from[1])*f, from[2] + (cur.z-from[2])*f + rnd(-0.3,0.3), '#bff8ff', 0.7, 0, 0, 0, 0.18); }
+          hitMob(cur, compDmg(), save.power); from = [cur.x, hy, cur.z];
+          let nx = null, nd = 8; G.mobs.forEach(m => { if (!mobAlive(m) || hit.has(m.id)) return; const d = Math.hypot(m.x-cur.x, m.z-cur.z); if (d < nd){ nd = d; nx = m; } }); cur = nx; }
       } else if (ranged) compShot(K, CP.x, CP.z, tgt);
       else { const ang = CP.ry; slashArc(CP.x, CP.z, ang, 2.4, 1.2, save.power, {}); hitMob(tgt, compDmg(), save.power); }
     }
@@ -7536,6 +7544,7 @@ function updateComp(dt){
   if (K.k === 'healer' && me.hp < maxHp()){ me.hp = Math.min(maxHp(), me.hp + maxHp()*(0.03 + 0.004*(c.lv-1))*dt);
     if (Math.random() < dt*4) glowDot(me.x + rnd(-0.6,0.6), 1 + rnd(0,1.5), me.z + rnd(-0.6,0.6), '#4ade80', 0.6, 0, 2, 0, 0.6); }
   if (CP.angelT > 0) CP.angelT -= dt;
+  if (K.k === 'miner'){ CP.digT = (CP.digT ?? 60) - dt; if (CP.digT <= 0){ CP.digT = Math.max(40, 90 - 5*(c.lv-1)); save.gem = (save.gem|0) + 1; persist(); burst(CP.x, 0.5, CP.z, '#b46bff', 16, 1); addNum(CP.x, 2.5, CP.z, '+1 보석 💎', '#d9a8ff'); toast('⛏️ 보물 광부가 보석을 찾았어요!', '#d9a8ff', 1800); updateHud(true); } }
 }
 // called from damageMe before the hp check: the guardian angel catches you once a minute
 function compSave(){
@@ -7801,7 +7810,7 @@ function defendLocal(dt){
 /* ================= REWARDS ================= */
 function reward(t, x, z){
   const M = MOBS[t];
-  const gold = Math.round(M.gold * rnd(0.85, 1.15) * (buffOn('gold') ? 2 : 1) * underdog().g * (hasSecret(1) ? 1.4 : 1) * (1 + 0.1*vilCount()));
+  const gold = Math.round(M.gold * rnd(0.85, 1.15) * (buffOn('gold') ? 2 : 1) * underdog().g * (hasSecret(1) ? 1.4 : 1) * (1 + 0.1*vilCount()) * (myComp() && COMPS[myComp().i].k === 'miner' ? 1.25 : 1));
   save.gold += gold; addXp(M.xp);
   const n = M.boss ? 25 : 3;
   for (let i=0;i<n;i++){
