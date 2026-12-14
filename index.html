@@ -232,6 +232,46 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
 #vign{position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 55%,#0008 100%);transition:background .25s}
 #vign.hurt{background:radial-gradient(ellipse at center,transparent 45%,#ff1a3c88 100%);transition:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---- zoom buttons + phone layout (keep the middle of the screen clear) ---- */
+.zoom{display:flex;gap:6px}
+.slot .sn{word-break:keep-all;overflow-wrap:anywhere}
+.zoom .ghost{width:44px;height:40px;padding:0;font-size:22px;line-height:1;font-family:var(--display)}
+#bMenu{display:none}
+@media (max-width:640px){
+  .tl{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));width:calc(100vw - 108px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));padding:7px 10px;gap:4px;border-radius:14px}
+  .nm{font-size:16px}.lv{font-size:14px}
+  .pw{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  #hTier{font-size:11px!important;padding:1px 6px!important}
+  .tl .bar{height:10px}.tl .bar b{font-size:9px;line-height:10px}
+  .tl .row:has(#hGold){flex-wrap:wrap;row-gap:4px}
+  .gold,.gem{font-size:15px;white-space:nowrap}
+  .gem::before{width:10px;height:10px;margin-right:4px}
+  .wpn,.sec{font-size:12px;padding:1px 6px}
+  .buff{font-size:12px;padding:2px 8px}
+  /* boss / wave info: a slim strip under the status panel, not in the middle */
+  .tc,.touch .tc{top:calc(var(--tlh,128px) + 14px + env(safe-area-inset-top,0px));bottom:auto;left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:calc(100vw - 84px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));box-sizing:border-box;min-width:0;align-items:stretch;gap:0}
+  .wname{display:none}
+  .bossbar{padding:4px 8px;gap:2px;font-size:11px;border-radius:10px;opacity:.92}
+  .bossbar .bar{height:6px!important}
+  #hWave{margin-top:0!important;font-size:11px!important}
+  /* top-right: one menu button + zoom, the rest opens as a list */
+  .tr,.tr.open{top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));max-width:calc(100vw - 16px);gap:6px;z-index:8}
+  #bMenu{display:flex;align-items:center;justify-content:center;width:60px;height:48px;padding:0;font-size:24px}
+  .tr .btns{display:none}
+  .tr.open .btns{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:200px;padding:8px;border-radius:14px;background:#120f24f2;border:1px solid #ffffff22;box-shadow:0 12px 30px #000a}
+  .tr.open .btns .ghost{font-size:15px;padding:10px 12px;text-align:left}
+  .zoom{flex-direction:column;align-items:flex-end}
+  .zoom .ghost{width:60px;height:44px}
+  .tr.open .zoom{display:none}
+  /* skill grid: clean two-line names, number as a small corner badge */
+  .touch .slot{padding:12px 2px 2px}
+  .touch .slot .sn{font-size:11px;line-height:1.15;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .touch .slot .k{top:2px;left:2px;font-size:9px;padding:0 4px;line-height:13px;border-radius:5px}
+  .touch .slots{grid-template-columns:repeat(4,54px)}
+  .touch .slot{width:54px;height:54px}
+  .item.god{position:static;width:54px;height:54px;font-size:26px}
+}
 </style>
 
 <canvas id="c"></canvas>
@@ -255,7 +295,8 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
       <div id="hWave" style="margin-top:4px;font-size:12px;color:#ff8a9a">다음 웨이브까지 25초</div>
     </div>
   </div>
-  <div class="tr">
+  <div class="tr" id="hTr">
+    <button class="ghost" id="bMenu" aria-label="메뉴">☰</button>
     <div class="btns">
       <button class="ghost" id="bShop">상점 (B)</button>
       <button class="ghost" id="bWorld">월드 (M)</button>
@@ -266,6 +307,7 @@ input[type=text]{font:inherit;font-size:18px;padding:12px 14px;border-radius:12p
       <button class="ghost" id="bReset">처음부터</button>
       <button class="ghost" id="bSaveExit" style="border-color:#4ade80">💾 저장하고 나가기</button>
     </div>
+    <div class="zoom"><button class="ghost" id="bZin" aria-label="확대">＋</button><button class="ghost" id="bZout" aria-label="축소">－</button></div>
     <div class="who" id="who"></div>
   </div>
   <div class="items" id="items"></div>
@@ -6136,7 +6178,7 @@ function updateLook(dt){
 function draw(){ if (composer && save.glow !== false){ try { composer.render(); return; } catch(e){ composer = null; } } renderer.render(scene, camera); }
 function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w,h,false); if (composer) composer.setSize(w, h); camera.aspect = w/h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
-if (matchMedia('(pointer:coarse)').matches) setTimeout(()=>{ G.camDist = 26; });
+setTimeout(()=>{ const z = +localStorage.getItem('srw-zoom'); G.camDist = (z >= 9 && z <= 40) ? z : (matchMedia('(pointer:coarse)').matches ? 26 : 21); });
 
 const matCache = {};
 function mat(color, opts={}){
@@ -6834,7 +6876,14 @@ addEventListener('pointermove', e => {
   if (e.target === canvas){ mouse.x = e.clientX; mouse.y = e.clientY; }
 });
 addEventListener('pointerup', e => { if (e.button === 2 || e.button === 1) { mouse.rdown = false; mouse.rcast = false; } if (e.button === 0) mouse.down = false; });
-canvas.addEventListener('wheel', e => { G.camDist = clamp(G.camDist + Math.sign(e.deltaY)*2, 10, 34); }, {passive:true});
+function setZoom(d){ G.camDist = clamp(d, 9, 40); try { localStorage.setItem('srw-zoom', G.camDist.toFixed(1)); } catch(e){} }
+canvas.addEventListener('wheel', e => { setZoom(G.camDist + Math.sign(e.deltaY)*2); }, {passive:true});
+$('#bZin').onclick = () => setZoom(G.camDist - 3);
+$('#bZout').onclick = () => setZoom(G.camDist + 3);
+$('#bMenu').onclick = e => { e.stopPropagation(); $('#hTr').classList.toggle('open'); };
+$('#hTr .btns').addEventListener('click', () => { if (matchMedia('(max-width:640px)').matches) $('#hTr').classList.remove('open'); });
+// keep the boss/wave strip just under the status panel on phones
+if (window.ResizeObserver) new ResizeObserver(() => { $('#hud').style.setProperty('--tlh', $('#hud .tl').offsetHeight + 'px'); }).observe($('#hud .tl'));
 
 // touch: left half = joystick
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -6842,18 +6891,30 @@ if (isTouch) document.body.classList.add('touch');
 if (typeof save.autoAim !== 'boolean') save.autoAim = isTouch;
 aimLabel();
 resetLabel();
-const joy = {id:null, ox:0, oy:0, dx:0, dy:0};
+const joy = {id:null, ox:0, oy:0, dx:0, dy:0, t0:0};
+// pinch with two fingers = zoom in/out
+const pinch = {on:false, d0:0, z0:0}, tp = new Map();
+const pinchDist = () => { const a = [...tp.values()]; return Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y) || 1; };
 canvas.addEventListener('touchstart', e => {
+  for (const t of e.changedTouches) tp.set(t.identifier, {x:t.clientX, y:t.clientY});
+  if (tp.size === 2){
+    // a second finger: pinch, unless the first finger is already steering the joystick
+    const fresh = joy.id === null || (performance.now() - joy.t0 < 300 && Math.hypot(joy.dx, joy.dy) < 0.3);
+    if (fresh){ pinch.on = true; pinch.d0 = pinchDist(); pinch.z0 = G.camDist; if (joy.id !== null){ joy.id = null; joy.dx = joy.dy = 0; $('#joy').hidden = true; } e.preventDefault(); return; }
+  }
+  if (pinch.on){ e.preventDefault(); return; }
   for (const t of e.changedTouches){
-    if (t.clientX < innerWidth*0.5 && joy.id === null){ joy.id = t.identifier; joy.ox = t.clientX; joy.oy = t.clientY; joy.dx = joy.dy = 0; const j=$('#joy'); j.hidden=false; j.style.left=t.clientX+'px'; j.style.top=t.clientY+'px'; j.firstElementChild.style.transform='translate(-50%,-50%)'; }
+    if (t.clientX < innerWidth*0.5 && joy.id === null){ joy.id = t.identifier; joy.t0 = performance.now(); joy.ox = t.clientX; joy.oy = t.clientY; joy.dx = joy.dy = 0; const j=$('#joy'); j.hidden=false; j.style.left=t.clientX+'px'; j.style.top=t.clientY+'px'; j.firstElementChild.style.transform='translate(-50%,-50%)'; }
   }
   e.preventDefault();
 }, {passive:false});
 canvas.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) if (tp.has(t.identifier)) tp.set(t.identifier, {x:t.clientX, y:t.clientY});
+  if (pinch.on && tp.size >= 2){ setZoom(pinch.z0 * pinch.d0 / pinchDist()); e.preventDefault(); return; }
   for (const t of e.changedTouches){ if (t.identifier === joy.id){ let dx = t.clientX-joy.ox, dy = t.clientY-joy.oy; const L = Math.hypot(dx,dy); if (L>50){ dx*=50/L; dy*=50/L; } joy.dx = dx/50; joy.dy = dy/50; $('#joy').firstElementChild.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`; } }
   e.preventDefault();
 }, {passive:false});
-const endTouch = e => { for (const t of e.changedTouches){ if (t.identifier === joy.id){ joy.id = null; joy.dx = joy.dy = 0; $('#joy').hidden = true; } } };
+const endTouch = e => { for (const t of e.changedTouches) tp.delete(t.identifier); if (tp.size < 2) pinch.on = false; for (const t of e.changedTouches){ if (t.identifier === joy.id){ joy.id = null; joy.dx = joy.dy = 0; $('#joy').hidden = true; } } };
 canvas.addEventListener('touchend', endTouch); canvas.addEventListener('touchcancel', endTouch);
 
 function jump(){ /* jumping removed: boss attacks are dodged by moving */ }
